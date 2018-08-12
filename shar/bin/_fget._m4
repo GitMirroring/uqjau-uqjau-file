@@ -1,0 +1,272 @@
+#!/usr/bin/env bash
+
+    <<\____eohd
+    
+    SYNOPSIS
+        ourname [OPTIONS]  < LIST_OF_URLS
+
+    DESCRIPTION
+
+        Use wget (or curl [deprecated]) to down load URLs
+        listed on STDIN. Common use: get mp3 files. Logs failed
+        downloads. ^C skips cur file, ^\ quits.
+
+        Download speed is throttled by default.  For default, search for 'limit-rate='.
+
+    OPTIONS
+        -v
+            verbose
+    
+        -N
+            Disable speed throttling; ie force full speed, ignoring "-r".
+
+        -r  SPEED
+
+    NOTES
+        Send ourname SIGINT  to skip current xfr and go to next.
+        Send ourname SIGQUIT to exit.
+    
+    _COMMAND_SHORTNAME[<{ _wfget }>]
+    --------------------------------------------------------------------
+    Rating: tone: tool used: often stable: y notable: y TBD: y
+    --------------------------------------------------------------------
+    TBD: support changeable logdir
+    --------------------------------------------------------------------
+
+____eohd
+
+
+# ====================================================================
+# Copyright (c) 2009, 2010, 2011, 2015, 2017 _Tom_Rodman_email
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------
+# $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/bin/RCS/_fget,v $
+# $Date: 2011/11/24 00:25:53 $    $Revision: 1.19 $
+# ----------------------------------------------------------------------------
+
+set -eu
+
+_29R_DIRDEF
+
+#--
+
+ourname=${0##*/}
+
+source $_29lib/fileutils-misc.shinc
+
+ourinstance=$(date +%a%H%M%S)
+
+max_xfer_sec=1500
+
+logdir=~/log/$ourname
+mkdir -p $logdir
+
+log=$logdir/failed-xfrs
+log_tally=$logdir/_fget_tally
+
+myin=$(mktemp /tmp/_fget_myin.XXXXXXXXXX)
+
+perl -ne 'unless (m{^\s*$}){ s/\r$//; print;}' > $myin
+  # To support clipboard in cygwin, ie empty the pipe, save to file.
+  # Ignore blank lines.  DOS to UNIX.
+
+show_todo() {
+    local _date=$(date)
+    echo 'vvvvvvvvvvvv' $ourname STDIN  $_date 'vvvvvvvvvvvv'
+    (set -x;cat -A $myin)
+    echo '^^^^^^^^^^^^' $ourname STDIN $_date '^^^^^^^^^^^^'
+    echo
+}
+
+cleanup() {
+    # called by traps for SIGINT and SIGQUIT; for "too small" download; for failed wget or curl
+    test -n "${cleanup_started:-}" || echo -e "\n# $(date)" >> $log
+    cleanup_started=yes
+
+    echo $f >> $log
+    [[ $killed = yes ]] && echo $ourinstance:DL-killed $f >> $log_tally  || :
+    rm -f "$dn_tmp"
+}
+
+disk_full() {
+    local free_MB
+    free_MB=$(df -B M .|awk 'END {print $4}')
+    free_MB=${free_MB%M}
+        # disk free in MB
+
+    if test "$free_MB" -lt ${MIN_DISK_FREE:-5}
+    then
+        echo "$ourname:$FUNCNAME:ERROR: disk free is only: [${free_MB}M]"
+        return 0
+    else
+        echo "disk free: [${free_MB}M]"
+        return 1
+    fi
+}
+
+trap 'killed=yes;cleanup;echo;echo killing $downloader/pid $bg; kill -SIGKILL $bg' SIGINT
+
+trap 'killed=yes;cleanup;echo;echo killing $downloader/pid $bg; kill -SIGKILL $bg;
+  echo aborting due to SIGQUIT; sleep 2;exit
+  ' SIGQUIT
+
+# ==================================================                                           
+# parse commandline switches                                                                   
+# ==================================================                                           
+opt_true=1 opt_char= badOpt=                                                              
+OPTIND=1                                                                                       
+  # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start                       
+                                                                                               
+OPT_v= OPT_N= OPT_r=
+while getopts vNr: opt_char                               # no leading : => normal getopts error reporting
+do                                                                                             
+    # save info in an "OPT_*" env var.                                                         
+    [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||               
+        badOpt=1                                                                               
+done                                                                                           
+shift $(( $OPTIND -1 ))                                                                        
+                                                                                               
+# If badOpt:  If in function return 1, else exit 1:                                            
+[[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }                                
+                                                                                               
+unset opt_true opt_char badOpt
+
+# -v ==> verbose
+if [[ -n ${OPT_v:-} ]];then
+    shift
+    show_todo
+fi
+
+# ====================================================================== 
+# main
+# ====================================================================== 
+
+while read -r f 
+do 
+    shopt -s extglob
+    f=${f/#+( )/}
+        # Trim leading spaces.
+    shopt -u extglob
+
+    f=${f% #*}
+        # Strip off right side shell style comments.
+    f=${f% ;*}
+        # Strip off right side playlist style comments.
+
+    shopt -s extglob
+    f=${f/%+( )/}
+        # Trim trailing spaces.
+    shopt -u extglob
+
+    pwd
+        # doubles as an ACK that STDIN is closed
+    disk_full && break
+        # Useful for USB drives.
+
+    killed=no
+    dn=$(basename "${f#http://}")
+    dn=${f#http://}
+    dn=$(echo "$dn"|perl -ne '@x=split(q{/}); printf "%s/%s", $x[-2], $x[-1];')
+        # Last two pathname components.
+        # Archive.org has URLs w/non-unique basenames.
+
+    dn=$( string2SafeFilename <<<"$dn" )
+    dn=${dn,,}
+        # Convert to lowercase.  /Requires bash 4.x/
+
+    if [[ ! ( $dn =~ \.mp3$ ) && ( $dn =~ \.mp3 )  ]] ; then
+
+        # TODO -- What is a better way?
+        # Example:
+        #   http://podcastdownload.npr.org/anon.npr-podcasts/podcast/1172/510034/157601025/WILL_157601025.mp3?p=510034&story=157601025&t=podcast&e=157601025&ft=pod&f=510034 
+        dn+=.mp3
+    fi
+
+    # Final name is $dn.
+
+    dn_tmp=$(mktemp $dn.XXXXXXX)
+    echo $ourname: "### Will download to temp file: [$dn_tmp]."
+
+    slow=
+    [[ -n $OPT_N ]] || slow=1
+
+    bg=
+    case $ourname in
+        _wfget)
+            downloader=wget
+
+            # --no-check-certificate is for https
+            if [[ -n $slow ]];then
+                # Do serially.
+                wget ${slow:+--limit-rate=${OPT_r:-25k}} --no-check-certificate -O - "${f// /%20}" > "$dn_tmp"
+            else
+                # Do in parallel.
+                wget                                     --no-check-certificate -O - "${f// /%20}" > "$dn_tmp" &
+                bg=$!
+            fi
+        ;;
+        *)
+            downloader=curl
+            curl -m $max_xfer_sec "${f// /%20}" > "$dn_tmp" &
+            bg=$!
+        ;;
+    esac
+
+    # kill msg seems to be *after* any echo that is not just prior to the wait!?
+    echo -e "\n### [$f] ###\n$(date)\n$downloader pid: $bg"
+    if [[ -z $bg ]] || wait $bg
+    then :
+      # wait returned 0
+        if ! find . -maxdepth 1 -name "$dn_tmp" -size +300k|fgrep -q "$dn_tmp"
+        then
+            {
+                echo oops, too small:
+                ls -log "$dn_tmp"
+            } >&2
+            echo $ourinstance: too-small $dn >> $log_tally
+            cleanup
+        else
+            # success:
+            mv $dn_tmp $dn
+            echo $ourinstance: DL-ok $dn >> $log_tally
+        fi
+    else
+        echo "$downloader returned [$?]"
+        if test $killed = no
+        then
+            echo $ourinstance: DL-failed $dn >> $log_tally
+            cleanup
+        fi
+    fi
+
+    echo
+done  <$myin
+echo
+
+logbn=$(basename $log)
+if test -s $log
+then
+  if find $logdir -maxdepth 1 -name "$logbn" -newer $myin |egrep -q $logbn
+  then
+    echo failed xfrs:
+    ls -log $log
+    echo
+    exit 1
+  fi
+fi
+
+

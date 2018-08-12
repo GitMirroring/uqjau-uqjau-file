@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+set -ue
+ourname=${0##*/}
+
+help() {
+sed -n " 2,\$ {s/\$ourname/${0##*/}/g; s/^    //; p;}" <<\____eohd
+
+    SYNOPSIS
+         Non recursive rsync of a remote-host, list of source dir pathnames to a: single dest dir on current host.
+
+    REQUIRED
+        -d DESTDIR_ONCURRENTHOST
+        -p REMHOST_ABSPATHOFFSET_PREFIX
+        -l SRCDIRPATHLIST__RELATIVE
+
+    OPTIONS
+        -t                  --dry-run passed to rsync
+
+        -R                  --delete passed to rsync
+
+    EXAMPLES
+
+    FILES
+        $_29team/_rsync_exclude         
+            # Sets _rsync_exclude.
+
+    DESCRIPTION
+
+    EXIT CODES
+
+    CALLED BY
+
+    Last Built: Wed Nov  8 13:44:44 CST 2017
+____eohd
+}
+
+
+# ====================================================================
+# Copyright (c) 2017 Tom Rodman <Rodman.T.S@gmail.com>
+#
+# --------------------------------------------------------------------
+
+# == Software License ==
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# *****************************************************************
+# define env var dir-defs for our "uqjau tools"
+# *****************************************************************
+cd ${0%/*}/../../
+# $(dirname $0)
+  # cd 2 dirs up from ( ${0%/*} == $(dirname $0) )
+  # if  $0 has no "/"; 'source' below fails/we abort, that's OK (we do not support . in path)
+_29r=$PWD
+cd "$OLDPWD"
+
+cd ${0%/*}
+   # dirname of $0
+_29rev=${PWD##*/}
+   # Basename of dir below 'commands', 'scommands' or 'lib'; it contains the soft link
+   # to this script.
+cd "$OLDPWD"
+
+if ! test -f $_29r/package/$_29rev/main/etc/dirdefs; then
+  # create default dirdefs
+  source $_29r/package/$_29rev/main/slib/seed_dirdefs.shinc
+else
+  source $_29r/package/$_29rev/main/etc/dirdefs
+    # not security risk if $0 is in correct commands dir
+    # dirdefs appends $_29rev suffix to some defs
+fi
+
+#--
+
+#source $_29lib/bash_common.shinc
+  # for summary of what is provided run this:
+  #   sed -n '2,/-end-of-help/p' $_lib/bash_common.shinc|less
+
+case ${1:-} in
+  --help)
+    shift
+    help "$@"
+    exit
+  ;;
+esac
+
+# ==================================================
+# Process optional parameters.
+# ==================================================
+
+OPTIND=1
+  # OPTIND=1 only needed for 2nd and subsequent getopt invocations
+  # since shell's start up sets it to 1
+
+#     leading : => 'getopts silent error reporting'
+
+OPT_p= OPT_l= OPT_d= OPT_t= OPT_R=
+while getopts :p:l:d:tR opt_char
+do
+   # Uncomment echo below to debug:
+   # echo "opt_char:[$opt_char] OPTARG:[${OPTARG:-}] OPTIND:[$OPTIND]"
+   case $opt_char in
+     \?) echo $ourname: unsupported option \(-$OPTARG\) >&2
+         [[ -n ${FUNCNAME:-} ]] && return 1 || exit 3
+     ;;
+     :)  echo $ourname: missing argument for option \(-$OPTARG\) >&2
+         # Only works if the switch is last arg  on command line.
+         [[ -n ${FUNCNAME:-} ]] && return 1 || exit 3
+     ;;
+   esac
+
+   case ${OPTARG:-} in
+     -*)
+        {
+            echo $ourname: [$OPTARG] not supported as arg to [-$opt_char]
+            echo \ \ since it begins with -.
+        } >&2
+        [[ -n ${FUNCNAME:-} ]] && return 1 || exit 3
+     ;;
+   esac
+
+   # save info in an "OPT_*" env var.
+   eval OPT_${opt_char}="\"\${OPTARG:-TRUE}\""
+done
+
+# $OPTIND is index of next arg to be processed (1 == 1st arg)
+shift $(( $OPTIND -1 ))
+unset opt_char
+
+srcdirpathlist_relative="$OPT_l"
+    # A file pathname, where multi-line file has one pathname per line.
+
+abort=
+
+if ! [[ -s $srcdirpathlist_relative ]];then
+    abort=1
+    echo "$ourname:ERROR: -l FILE, but OPT_l [$OPT_l] is not a substantial file."
+    echo
+fi >&2
+
+remhost_abspathoffset_prefix="$OPT_p"
+    # Must end with '/'.
+    # As in: jdoe@zam.org:/etc/local/team/mke/iBASHrc/
+
+if ! [[ $OPT_p =~ :/.*/$ ]];then
+    abort=1
+    echo "$ourname:ERROR:OPT_p is [$OPT_p], expecting for example: [jdoe@zam.org:/etc/local/team/mke/]"
+    echo "Should have a remote hostname, and end with '/'."
+    echo
+fi >&2
+
+destdir_localhost="$OPT_d"
+    # Dest dir on current host.
+
+if ! [[ -d $OPT_d ]];then
+    abort=1
+    echo "$ourname:ERROR:OPT_d [$OPT_d] must be an existing dir on current host."
+    echo
+fi >&2
+
+if [[ -s $srcdirpathlist_relative ]];then
+
+    _srcdirpathlist_relative=$( < "$srcdirpathlist_relative" )
+
+    ___srcdirpathlist_relative=()
+    for dir in $_srcdirpathlist_relative;do
+        [[ $dir =~ ^\./ ]] || { echo "$ourname:ERROR: '$dir': [$dir]  must start with './'"; }
+
+
+    done |egrep :ERROR: >&2 && exit 1 || :
+
+    for dir in $_srcdirpathlist_relative;do
+        ___srcdirpathlist_relative=( ${___srcdirpathlist_relative[@]:+"${___srcdirpathlist_relative[@]}"} "${remhost_abspathoffset_prefix}$dir/" )
+    done
+fi
+
+[[ -z $abort ]] || exit 1
+
+# --------------------------------------------------------------------
+#
+#   read rcfile ( for env var defs );
+#
+#   to see what dirs $_29eloc and $_29team are for:
+#     awk '/## shared script rc files/, /^#-/' $_m/etc/dirdefs
+#
+# --------------------------------------------------------------------
+for dir in $_29team $_29eloc
+do
+  rcfile=$dir/${ourname}rc
+    # env vars impacted by rcfile:
+    #   imp!! LIST_VARS_CHANGED_HERE
+
+  [[ -s $rcfile ]] && source "$rcfile"
+
+done
+unset rcfile dir
+#--
+
+# ####################################################################
+# Main procedure.
+#   script start
+# ####################################################################
+
+# main
+{
+
+    source $_29team/_rsync_exclude
+
+    # '-dlptgoD is -a with --no-r and -d ( "transfer directories without recursing" ).';\
+    # 'Notice ./ in middle of source pn. Destdir is populated relative to that ./.' ;\
+    set -x
+    eval 'rsync \
+        ${OPT_R:+--delete} \
+        ${OPT_t:+--dry-run} \
+        -dlptgoD -v --relative \
+        '$_rsync_exclude' \
+        --exclude RCS/ \
+        "${___srcdirpathlist_relative[@]}" \
+        "$destdir_localhost"
+    '
+
+    # ==================================================
+    # main done.
+    # ==================================================
+    : dropping through to main end #set -x makes this echo
+    exit 0
+
+    #main end
+}
+
+# Processing should never reach this line.
+
+### End of File ###

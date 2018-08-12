@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+
+set -eu
+
+help() {
+
+    sed -n "
+        2,\$ {
+            s/\$ourname/${0##*/}/g;
+            s/^    //; p;
+        }" <<\____end_of_help_doc
+
+    NAME
+        $ourname - short description here
+
+    SYNOPSIS
+        usage grammar here
+
+    # Short name:   ( symbolic link in _29r commands dir )
+
+    OPTIONS
+        -c                  Copy FILE_PATHNAME to temp file preserving entire pathname info in basename.'
+
+        -i COMMENT          COMMENT shows up in tmpfile name passed to vim'
+
+    DESCRIPTION
+
+    EXAMPLES
+
+    FILES
+      external tools invoked, config files
+
+    ENVIRONMENT
+      external env var dependencies
+
+    DESCRIPTION
+
+    LOGS
+
+    EXIT CODES
+
+    GLOBALS
+
+    INPUTS
+
+    OUTPUTS
+
+    CALLED BY
+
+    UPDATED: Fri Dec 30 10:00:39 CST 2016
+____end_of_help_doc
+}
+
+# ====================================================================                         
+# Copyright (c) 20XX _Tom_Rodman_email                                                         
+#                                                                                              
+# --------------------------------------------------------------------                         
+                                                                                               
+# == Software License ==                                                                       
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------               
+
+source <(_29r_dirdefs)
+
+source $_29lib/nofork_scripts_or_interact.shinc
+    # For _basharray_loadfrom_files().
+source  $_29lib/misc_for_scripts_or_interact.shinc
+    # For _basharray_saveas_files()
+
+_find_pathnames_from_stdin() {
+    : personal function, _func_ok2unset_
+
+    : <<\____eohd
+    SYNOPSIS
+
+____eohd
+
+    (
+        args_store_dir=$( _basharray_saveas_files "$@" )
+        export args_store_dir
+
+        export -f _basharray_loadfrom_files
+        xargs bash -c '
+            _basharray_loadfrom_files   $args_store_dir     find_args
+            find "$@" "${find_args[@]}"
+        ' leftscript
+
+    )
+
+    : end '_find_pathnames_from_stdin()'
+}
+
+_find_pathnames_from_stdin2() {
+    : personal function, _func_ok2unset_
+
+    : <<\____eohd
+    SYNOPSIS
+
+____eohd
+
+    (
+        set -eu
+        find_args=$( "$@" )
+
+        array_as_file=$(mktemp ~/tmp/$FUNCNAME.XXXXX)
+        declare -p find_args > $array_as_file
+
+        export array_as_file
+        xargs bash -c '
+            source $array_as_file
+            set -x
+            find "$@" "${find_args[@]}"
+        ' leftscript
+    )
+
+    : end '_find_pathnames_from_stdin2()'
+}
+
+if ! [[ -t 0 ]]; then
+    : 'STDIN redirected away from terminal, we are in a pipe or simple "<" redirect.'
+    _find_pathnames_from_stdin2 "$@" -printf '%T@ %p\000'
+        # http://unix.stackexchange.com/questions/9247/how-to-list-files-sorted-by-modification-date-recursively-no-stat-command-avail
+else
+    if (( $# == 0 ));then
+        set -- . -type f
+    fi
+
+    find "$@" -printf '%T@ %p\000'
+
+fi | sort -z -k 1 -n | sed -z 's/^[^ ]* //' |xargs -0 -n1 echo
+pstg=${PIPESTATUS[*]}
+
+((${pstg// } == 0)) || { echo "$ourname:ERROR:PIPESTATUS: $pstg" >&2 ; exit 1; }
+

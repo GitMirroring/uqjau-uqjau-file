@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+set -ue
+
+help() {
+sed -n " 2,\$ {s/\$ourname/${0##*/}/g; s/^    //; p;}" <<\____eohd
+
+    SYNOPSIS: mv directory sym link to point to new directory.  Typically used
+    to swap in a new code package dir atomically.
+
+    USAGE: $ourname [PATH_FOR_KEYDIR_SLINK]  TARGET_BASENAME_FOR_KEYDIR_SUBDIR
+
+    EXAMPLES:
+
+    FILES:
+        .$ournamerc in KEYDIR is sourced to support setting 'key_slinkbn' env var, to support
+        single arg usage.
+
+    DESCRIPTION:
+
+    LOGS:
+
+    EXIT CODES:
+
+    GLOBALS:
+
+    INPUTS: 
+
+    OUTPUTS: 
+
+    CALLED BY:
+
+    UPDATED: Fri Sep 16 20:05:33 CDT 2016
+____eohd
+}
+
+
+# ====================================================================
+# Copyright (c) 2016 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+ourname=${0##*/}
+ourdir=${0%/$ourname}
+  # may be useful dir for "rc" config files
+Ourname=${0}
+
+case ${1:-} in
+  --help)
+    shift
+    help "$@"
+    exit
+  ;;
+esac
+
+# ==================================================
+# Process optional parameters.
+# ==================================================
+
+OPTIND=1
+  # OPTIND=1 only needed for 2nd and subsequent getopt invocations
+  # since shell's start up sets it to 1
+
+#     leading : => 'getopts silent error reporting'
+while getopts : opt_char
+do
+   # Uncomment echo below to debug:
+   # echo "opt_char:[$opt_char] OPTARG:[${OPTARG:-}] OPTIND:[$OPTIND]"
+   case $opt_char in
+     \?) echo $ourname: unsupported option \(-$OPTARG\) >&2
+         [[ -n ${FUNCNAME:-} ]] && return 1 || exit 3
+     ;;
+     :)  echo $ourname: missing argument for option \(-$OPTARG\) >&2
+         # Only works if the switch is last arg  on command line.
+         [[ -n ${FUNCNAME:-} ]] && return 1 || exit 3
+     ;;
+   esac
+
+   case ${OPTARG:-} in
+     -*)
+       {
+       echo $ourname: [$OPTARG] not supported as arg to [-$opt_char]
+       echo \ \ since it begins with -.
+       } >&2
+       [[ -n ${FUNCNAME:-} ]] && return 1 || exit 3
+     ;;
+   esac
+
+   # save info in an "OPT_*" env var.
+   eval OPT_${opt_char}="\"\${OPTARG:-TRUE}\""
+done
+
+# $OPTIND is index of next arg to be processed (1 == 1st arg)
+shift $(( $OPTIND -1 ))
+unset opt_char
+
+# #################################################################### 
+# Main procedure.
+#   script start
+# #################################################################### 
+
+# main
+{
+trap 'echo ERROR: Exiting due to non zero exit status on line: $LINENO. >&2' ERR
+
+fail=
+
+if [[ $# == 2 ]] ;then
+
+    key_slink=$1
+    key_slinkbn=$(basename "$1")
+
+    if [[ ! -d $key_slink ]];then
+        fail=1
+        echo "$ourname:ERROR: [$key_slink] must be a directory." >&2
+    fi
+    
+    if [[ ! -L $key_slink ]];then
+        fail=1
+        echo "$ourname:ERROR: [$key_slink] must be a symbolic link." >&2
+    fi
+
+    keydir=$(dirname $1)
+
+    cd "$keydir"
+        # Crucial step.
+
+    shift
+elif [[ $# == 1 ]];then
+    source ./.${ourname}rc
+    : To set $key_slinkbn.
+
+else
+    help
+    exit
+fi
+
+targdir=$1
+
+: :: $key_slinkbn and $targdir are set.
+
+if [[ ! -d $targdir ]];then
+    fail=1
+    echo "$ourname:ERROR: [$targdir] must be a directory." >&2
+fi
+
+[[ -z $fail ]] || exit 1
+
+new_key_staging=$(mktemp ./$key_slinkbn.XXXX)
+
+command ln -Tsf "$targdir" "$new_key_staging"
+
+mkdir -p $ourname.prev
+(export VERSION_CONTROL=numbered; command cp --backup -d $key_slinkbn $ourname.prev/)
+
+command mv -Tf $new_key_staging $key_slinkbn
+(set -x;pwd; ls -ld $key_slinkbn)
+
+exit 0
+
+# ==================================================
+# main done.
+# ==================================================
+: dropping through to main end #set -x makes this echo
+exit 0
+
+#main end
+}
+
+# Processing should never reach this line.
+echo "EOF scripting error, script should end w/an exit statement" >&2
+exit 3
+
+### End of File ###

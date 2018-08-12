@@ -1,0 +1,116 @@
+#!/bin/bash
+# -------------------------------------------------------------------- 
+
+set -eu
+comment_header() {
+
+    sed 's~^    ~# ~' <<\____end_of_here_doc
+
+    _29r specific functions sourced by interactive shell
+    which also may be sourced by scripts. 
+
+    *.shinc files sourced here may also serve 
+    as libs, that support symlinks named after the lib supported functions
+    where said sym links are put in a dir which is in PATH.
+
+____end_of_here_doc
+
+}
+
+# This script is used by a makefile in CWD to create 
+# funct_29r_interactiveORscripts
+# -------------------------------------------------------------------- 
+
+# Ex output:
+# 
+#     $ cat funct_29r_interactiveORscripts
+#     --snip
+#     _source $_lib/fileutils-misc.shinc
+#     _source $_lib/_ev.shinc
+#     _source $_lib/misc._m4.shinc
+#     _source $_lib/misc_for_scripts_or_interact.shinc
+#     _source $_lib/_29r_misc.shinc
+
+# IMP TBD: it is only manually triggered now, how should this be automated!
+#   options being considered:
+#     - rerun makefile on each login
+#     - rerun makefile each time $_c/_ud runs
+
+_list_comments_rm_fltr()
+{
+  : team-function _func_ok2unset_ read list from STDIN, rm blank lines or shell style comment lines
+  # TBD: this function is not shared. Should it be?  Only used by this script.
+  local f
+  while read f;do
+    out="${f## }"
+      : remove leading spaces
+    out="${f%% }"
+      : remove trailing spaces
+    [[ $out =~ ^#|^$ ]] && continue || :
+      : skip comments or blank lines
+    echo "$f"
+  done
+}
+
+# ###################################################################### 
+# main
+# ###################################################################### 
+
+comment_header
+
+# -------------------------------------------------------------------- 
+# general functions from $_lib/
+# -------------------------------------------------------------------- 
+for f in $(
+    echo '
+
+        # you may EDIT THIS LIST
+
+        fileutils-misc.shinc
+          # LPTODO: some functions are not _29r specific
+        _ev.shinc     
+        misc._m4.shinc
+        misc_for_scripts_or_interact.shinc
+        _29r_misc.shinc
+        nofork_scripts_or_interact.shinc
+
+        # end of list
+
+        ' |
+    _list_comments_rm_fltr
+
+) 
+do
+    echo _source "\$_lib/$f"
+done
+  
+# -------------------------------------------------------------------- 
+# cygwin specific functions from $_lib/
+# -------------------------------------------------------------------- 
+if [[ ${OSTYPE:-} = cygwin ]];then
+
+  for f in $(
+    echo '
+
+      # you may EDIT THIS LIST
+        _wfi.shinc 
+        _SDsafe.shinc 
+        win-processes.shinc 
+        wcd-win.shinc 
+        dacl-permissions.shinc 
+        _wmkdir.shinc 
+        elgrep.shinc 
+        _wtouch.shinc 
+        _cp.shinc 
+      # end of list
+
+        ' |
+    _list_comments_rm_fltr
+
+  ) ;do
+    echo _source "\$_lib/$f"
+  done
+
+fi
+
+unset f

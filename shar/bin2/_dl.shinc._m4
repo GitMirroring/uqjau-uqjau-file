@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# source or run this
+
+set -eu
+ourname=${0##*/}
+
+# ====================================================================
+# Copyright (c) 2012, 2017 _Tom_Rodman_email
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+# --------------------------------------------------------------------
+# $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/bin2/RCS/_dl.shinc._m4,v $
+# $Date: 2012/07/22 10:52:18 $ GMT    $Revision: 1.6 $
+# --------------------------------------------------------------------
+
+_dl() {
+
+    <<\____eohd
+    
+    DESCRIPTION wget (download) usually one file to new dir (default
+    is temp dir).  Echo download pathname to STDOUT. 
+    Default is SLOW transfer.
+    
+    SYNOPSIS 
+        $ourname [-N] [-v] [-d DOWNLOADDIR] [-r SLOWRATE] WGETARGS...
+    
+    OPTIONS
+        -v            
+            verbose
+
+        -N             
+            Full speed; not *n*ice.
+
+        -d DOWNLOADDIR
+
+        -r SLOWRATE
+            Defaults to 20k.
+    
+        -E
+            Suppress pathname echo at end.
+    FILES
+        log in /tmp/$ourname
+
+    Rating: tone: handy tool used: often stable: N 
+
+    NOTES
+
+    FYI: My ADSL connection at home is limited to about 130kB/sec.
+
+    wget man snips:
+
+       --limit-rate=amount                                                                     
+           Limit the download speed to amount bytes per second.  Amount may be expressed in bytes, kilobytes with the k suffix, or megabytes with the m suffix.  For example,
+           --limit-rate=20k will limit the retrieval rate to 20KB/s.  This is useful when, for whatever reason, you don't want Wget to consume the entire available bandwidth.
+                                                                                               
+           This option allows the use of decimal numbers, usually in conjunction with power suffixes; for example, --limit-rate=2.5k is a legal value.
+                                                                                               
+           Note that Wget implements the limiting by sleeping the appropriate amount of time after a network read that took less time than specified by the rate.  Eventually this
+           strategy causes the TCP transfer to slow down to approximately the specified rate.  However, it may take some time for this balance to be achieved, so don't be surprised if
+           limiting the rate doesn't work well with very small files.                          
+
+       --no-cache                                                                              
+           Disable server-side cache.  In this case, Wget will send the remote server an appropriate directive (Pragma: no-cache) to get the file from the remote service, rather than
+           returning the cached version.  This is especially useful for retrieving and flushing out-of-date documents on proxy servers.
+                                                                                               
+           Caching is allowed by default.                                                 
+____eohd
+
+    (
+        set -eu
+        # ==================================================
+        # parse commandline switches
+        # ==================================================
+        local OPT_v= OPT_d= OPT_N= OPT_r= OPT_E=
+        opt_true=1 OPTIND=1
+            # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+        while getopts d:vNr:E opt_char
+        do
+            # save info in an "OPT_*" env var.
+            test "$opt_char" != \? && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+                return 1 &>/dev/null
+        done
+        shift $(( $OPTIND -1 ))
+        unset opt_true opt_char
+
+        if [[ -n ${OPT_d:-} ]]; then 
+            downloaddir="$(_pn "$OPT_d")"
+        else
+            downloaddir=$(mktemp -d /tmp/$ourname.XXXXX) 
+        fi
+
+        [[ -n $OPT_N ]] || say_want_slow_xfr="--limit-rate=${OPT_r:-20k}"
+
+        log=/tmp/$ourname
+
+        cd $downloaddir
+
+        if (( $# == 0 )) ;then
+            local arg1
+            read -rep "$ourname: Your STDIN will all go in 1 CLI arg; no quoting needed. > " arg1
+            set -- "$arg1"
+        fi
+
+        our_args=$(
+            argsshow -p "$$" "$@"
+        )
+
+        {
+            echo -e "$ourname:$$:$(date) dl dir:[$PWD].\n  ## Logging to: [$log]."
+            echo -e "wget args:\n$our_args"
+            echo
+        } |tee -a  $log >&2
+
+        # ====================================================================== 
+        # main download
+        #   PWD == $downloaddir
+        # ====================================================================== 
+        poss_err=$(
+            wget ${say_want_slow_xfr:-} --no-cache "$@" 2>&1
+        ) || { 
+            stat=$?
+            : ERROR
+            echo "$ourname:$$:ERROR:$(date) in [$PWD] w/'arg(s)':["$@"] STDERR: [$poss_err]" |tee -a $log >&2
+            return $stat; 
+        }
+
+        if (( $# == 1 )) && [[ -z $OPT_E ]];then
+
+            file=$(find . -maxdepth 1 -mindepth 1 -type f)
+            [[ -f $file ]] || { echo $ourname:INTERNAL ERROR: ; set -x; : $PWD; ls -la; return 1; } >&2
+
+            echo "$PWD/${file##*/}"
+                # IMPORTANT STDOUT.
+        fi
+
+        ###
+        : No error.
+        {
+            echo "$ourname:$$:$(date) DONE, in [$PWD]." 
+            echo -e "wget args:\n$our_args"
+        } |tee -a $log >&2
+    )
+    return
+    : :end: '_dl()'
+}
+
+_dl2tmpd() {
+    _dl "$@"
+}
+
+## entry point
+
+return 0 2>/dev/null || true ###  Return if script was sourced.
+                             ###
+                             ###  Return fails with a syntax error
+                             ###  when not sourcing, then want to
+                             ###  continue on in main
+
+## main
+
+ourname=${0##*/}
+
+shopt -s extglob
+  # For non match: !(*); see bash man page "pattern matching".
+
+# echo ourname: $ourname ...
+# set -x
+# sleep 5
+
+if [[                                                   \
+         ! anystring                                    \
+      || $ourname == _dl                                \
+      || $ourname == _dl2tmpd                           \
+                                                        \
+    ]] ;then
+
+    ### Run the tool ###
+    $ourname "$@"
+
+else
+    echo ERROR: not supported: [$ourname "$@"] >&2
+    exit 1
+fi

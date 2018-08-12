@@ -1,0 +1,212 @@
+# -------------------------------------------------------------------- 
+# $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/lib/RCS/basename.shinc,v $
+# $Date: 2013/03/02 18:13:35 $
+# $Revision: 1.14 $    Last Chgd by: $Author: rodmant $
+# Author:  .... 
+# User:    .... 
+# Synopsis: _dirname, _basename, _stemdir; bash based - no external dependencies
+#
+# -------------------------------------------------------------------- 
+
+# -------------------------------------------------------------------- 
+# $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/lib/RCS/basename.shinc,v $
+# $Date: 2013/03/02 18:13:35 $ GMT    $Revision: 1.14 $
+# -------------------------------------------------------------------- 
+
+# ====================================================================
+# Copyright (c) 2009, 2010, 2011, 2013 Tom Rodman <Rodman.T.S@gmail.com>
+#
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+
+_dirname()
+{
+  # -------------------------------------------------------------------- 
+  # Synopsis: dirname written as bash function, but pathname will always
+  # end in "/".
+  # -------------------------------------------------------------------- 
+
+  [[ $# = 1 ]] ||
+  { echo "$FUNCNAME:ERROR: got: [$*], require exactly 1 arg" >&2
+    return 1
+  }
+
+  if [[ $1 = / ]] ;then
+    echo /
+    return 0
+  fi
+
+  local Path=${1%/} 
+    # delete "/" if it's the last char in path
+
+  local bn=${Path##*/} 
+    # delete from left thru last "/"
+
+  local tmp=${Path%$bn} 
+    #delete from right thru first $bn
+
+  if [[ $tmp = / ]]; then
+    echo /
+    return 0
+  else
+    echo ${tmp:-./}
+    return 0
+  fi
+}
+
+_basename()
+{
+  # -------------------------------------------------------------------- 
+  # Synopsis: basename written as bash function
+  # -------------------------------------------------------------------- 
+
+  [[ $# = 1 ]] ||
+  { echo "$FUNCNAME:ERROR: got: [$*], require exactly 1 arg" >&2
+    return 1
+  }
+
+  if [[ $1 = / ]] ; then 
+    echo /
+    return 0
+  fi
+
+  local Path=${1%/} 
+    #delete "/" if it's the last char in path
+
+  echo "${Path##*/}"
+    #delete all from left thru last "/"
+}
+
+_symlink_referent()
+{
+  # -------------------------------------------------------------------- 
+  # Synopsis: runs 'ls -ld' on symbolic link returning pathname to right
+  # of "> ".
+  # -------------------------------------------------------------------- 
+  local pathname=$1
+  local tmp targ
+
+  if test -L "$pathname"
+  then
+    tmp=$( command ls -log "$pathname" )
+    targ=${tmp##*> }
+      # leaving all to right of "> "
+    echo "$targ"
+  else
+    echo $FUNCNAME:ERROR:\[$pathname] not a symbolic link >&2
+    return 1
+  fi
+}
+
+_iswinpathname()
+{
+  # -------------------------------------------------------------------- 
+  # Synopsis: accepts exactly one pathname, does as it's name says
+  # -------------------------------------------------------------------- 
+  (
+  set -ue
+  local pathname=$1
+  # for scripts meant to work in both UNIX and cygwin, as in the one that
+  # unzip ear files
+  if [[ $pathname =~ [:\\] ]];then
+    return 0
+  else
+    return 1
+  fi
+  )
+}
+
+_pathname_physical()
+{
+  # -------------------------------------------------------------------- 
+  # Synopsis: Accepts exactly one pathname, returns 'pwd -P' value for
+  # that pathname.
+  # -------------------------------------------------------------------- 
+  (
+  set -eu
+  local pathname=$1
+  local target
+  if [[ -L $pathname ]] ; then
+    target="$(_symlink_referent "$pathname")" || return 1
+  else
+    target="$(_basename "$pathname")"
+  fi
+
+  local dirname="$(_dirname "$pathname")"
+  cd "$dirname"
+    # sym link (or file or sub dir) in this dir
+
+  if [[ ! -L $target ]] ; then
+    if [[ -d $target ]] ; then
+      cd "$target" && pwd -P
+      return
+    else
+      # not sym link; not dir
+      local bn="$(_basename "$target")"
+      local dn="$(_dirname  "$target")"
+      cd  "$dn" && echo $(pwd -P)/$bn
+      return
+    fi
+  else
+    $FUNCNAME "$target"
+  fi
+  )
+}
+
+_stemdir()
+{
+  # -------------------------------------------------------------------- 
+  # Synopsis: accepts exactly 1 pathname to a directory, and echo
+  # that pathname with the leaf directory removed.  The pathname
+  # echoed ends with "/".
+  # -------------------------------------------------------------------- 
+
+  # TBD: needs test suite, may be buggy?
+  # intended to handle relative symb links
+  local pathname=${1:-}
+  local tmp tmp2 link_dirname targ
+
+  if test -L "$pathname"
+  then
+    tmp=$( command ls -log --time-style='+%sz2q:];' "$pathname" )
+      # 'sz2q:];' becomes a delimiter 
+    targ=${tmp##*> }
+      # leaving all to right of "> "
+
+    tmp2=${tmp%% -> *}
+      # all to left of  ' -> *'
+    tmp2=${tmp2#*z2q:]; }
+      # all to right of '*z2q:]; '
+    link_dirname=$(_dirname "$tmp2") 
+      # ie the directory that contains the symb link
+
+    (cd "$link_dirname" && cd "$(_dirname "$targ")" && pwd -P) || 
+    { echo $FUNCNAME:INTERNAL ERROR>&2
+      #TBD better err msg
+      return 1
+    }
+
+    return 0
+
+  elif test -e "$pathname"
+  then
+    _dirname "$pathname"
+  else
+    echo "$FUNCNAME:ERROR: \[test -e \"$pathname\"] failed" >&2
+    return 1
+  fi
+}

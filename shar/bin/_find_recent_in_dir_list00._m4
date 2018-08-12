@@ -1,0 +1,61 @@
+#!/bin/bash -eu
+
+# ====================================================================
+# SYNOPSIS: Given a list of directories provided by '-l FILELIST'.  Find
+# files named by '-f FILENAME' that are at directory depth '-d FINDDEPTH',
+# and newer than the time/date reference file -f OLD_FILE_FOR_TIME_REF.
+#
+# USAGE: ourname [-d FINDDEPTH] [-f FILENAME] [-f OLD_FILE_FOR_TIME_REF] [-l LIST_OF_COKEY_DIR_PATHNAMES]
+# ====================================================================
+
+# ====================================================================
+# Copyright (c) 2015 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# == Software License ==
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+# ==================================================
+# parse commandline switches
+# ==================================================
+opt_true=1 opt_char= badOpt=
+OPTIND=1
+  # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+OPT_t= OPT_l= OPT_d= OPT_f=
+while getopts t:l:d:f: opt_char                               # no leading : => normal getopts error reporting
+do 
+   # save info in an "OPT_*" env var.
+   [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+     badOpt=1
+done
+shift $(( $OPTIND -1 ))
+
+# If badOpt:  If in function return 1, else exit 1:
+[[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
+
+
+### main
+
+OPT_d=$OPT_d OPT_t=$OPT_t OPT_f=$OPT_f \
+xargs bash -c '
+  set -u
+  find "$@" -maxdepth ${OPT_d:-1} \
+    -mindepth ${OPT_d:-1} -name ${OPT_f} \
+    -newer ${OPT_t}' leftscript \
+  < ${OPT_l}
+

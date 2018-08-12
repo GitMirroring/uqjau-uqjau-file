@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+
+# run or source
+
+# --------------------------------------------------------------------
+# $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/bin2/RCS/_untar_pkg.shinc._m4,v $
+# $Date: 2012/07/22 11:05:43 $ GMT    $Revision: 1.6 $
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2012 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+_29R_DIRDEF2
+
+#--
+
+ourname=${0##*/}
+
+_untar_pkg()
+{
+  # -------------------------------------------------------------------- 
+  # Synopsis: Untar tarfile to temp dir, and echo pathname. Assumes
+  # untar creates exactly 1 subdir; usually true for software packages.
+  # -------------------------------------------------------------------- 
+  : Rating: tone: tool used: daily provincial: n stable: y TBDs: n interesting: n 
+  # -------------------------------------------------------------------- 
+
+  (
+  set -eu
+
+  opt_true=1 OPTIND=1
+    # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+  local OPT_d  ; : OPT_d untar to temp subdir of \${OPT_d}/
+
+  while getopts d: opt_char
+  do
+     # save info in an "OPT_*" env var.
+     test "$opt_char" != \? && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" || false
+  done
+  shift $(( $OPTIND -1 ))
+  unset opt_true opt_char
+
+  local tarfile=$1
+  [[ -s $tarfile ]] ||
+    { echo $FUNCNAME:ERROR:\[$tarfile] empty or missing >&2; return 1; }
+
+  # -------------------------------------------------------------------- 
+  # determine compression type from tarfile extension
+  # -------------------------------------------------------------------- 
+  local exten=${tarfile##*.}
+  local uncompressSW=z
+  case $exten in
+    bz2)  
+      uncompressSW=j
+    ;;
+    tar)
+      uncompressSW=""
+    ;;
+  esac
+
+  # -------------------------------------------------------------------- 
+  # $untardir is "mktemp subdir" of $pardir
+  # -------------------------------------------------------------------- 
+  local pardir
+  if [[ -n ${OPT_d:-} ]];then
+    pardir=$OPT_d
+  else
+    if [[ -d ~/tmp ]];then
+      pardir=~/tmp
+    else
+      pardir=/tmp
+    fi
+  fi
+
+  local untardir
+  untardir=$(mktemp -d "$pardir"/$ourname.dl.XXXXXXXX)  || return $?
+
+  if [[ $pardir = /tmp || $pardir = ~/tmp ]];then
+
+     cleanup_sh=$untardir/$FUNCNAME-cleanup.sh
+     sed -e 's/^ *//' <<_____eohd > $cleanup_sh
+     #!/bin/bash
+     set -ue
+     cd
+     $_29C/_rmtmp_dir "$untardir"
+_____eohd
+     chmod u+x $cleanup_sh
+
+  fi
+
+  # -------------------------------------------------------------------- 
+  # untar
+  # -------------------------------------------------------------------- 
+  tar -C $untardir -${uncompressSW:-}xpf $tarfile
+
+  # -------------------------------------------------------------------- 
+  # echo dir pathname to untarred package
+  # -------------------------------------------------------------------- 
+  cd $untardir
+
+  # assumption untar creates exactly 1 subdir
+  subdir=$(find . -maxdepth 1 -mindepth 1 -type d 2>&1)
+
+  if [[ -d "$subdir" ]];then
+    echo $PWD/${subdir#./}
+  else
+    {
+    echo $FUNCNAME:ERROR: expecting single subdir below $PWD, but find said:
+    sed -e 's/^/  /' <<<"$subdir" 
+    } >&2
+    echo $PWD
+    return 1
+  fi
+  )
+}
+
+_mtd ()
+{
+  # TBD: delete this??
+
+  # -------------------------------------------------------------------- 
+  # Synopsis: create temp scratch dir and cd to it. Default parent
+  # is ~/tmp.
+  # -------------------------------------------------------------------- 
+  # Rating: tone: tool used: ? provincial: n stable: y TBDs: y interesting: n comment: why is this here?
+  # -------------------------------------------------------------------- 
+
+  : personal function to create temp scratch dir, temp dir
+  : _func_ok2unset_
+  local td=${1:-~/tmp}/tmp.$(date '+%y%m%d%H%M')
+  ( set -x; mkdir -p $td ) && cd $td
+}
+
+
+## entry point
+
+return 0 2>/dev/null || true ###  Return if script was sourced.
+                             ###
+                             ###  Return fails with a syntax error
+                             ###  when not sourcing, then want to
+                             ###  continue on in main
+
+## main
+
+_untar_pkg "$@"

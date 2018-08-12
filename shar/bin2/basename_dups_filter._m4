@@ -1,0 +1,55 @@
+#!/usr/bin/env perl
+
+# --------------------------------------------------------------------
+# Synopsis: Find basename duplicates in pathnames from STDIN
+# --------------------------------------------------------------------
+# Usage: ourname  < STDIN
+# --------------------------------------------------------------------
+# Rating: tone: corner-case tool stable: y requiredby: cmds_unique_chk comments: limited value as general tool noteworthy: y
+# -------------------------------------------------------------------- 
+
+# ====================================================================
+# Copyright (c) 2012 _Tom_Rodman_email
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+use strict;
+use warnings;
+use File::Basename;
+
+our %pathnamesof;
+
+while(<>)
+{
+  chomp ( my $pathname = $_);
+  push @{$pathnamesof{ basename($pathname)}}, $pathname; 
+}
+
+END 
+{
+  foreach my $bn (sort keys %pathnamesof) {
+    if (scalar @{$pathnamesof{$bn}} > 1)
+    {
+      # printf "%d %s\n",scalar @{$pathnamesof{$bn}},$bn;
+      foreach my $pn ( sort @{$pathnamesof{$bn}} )
+      {
+        print "$pn\n";
+      }
+      print "\n"
+    }
+  }
+}

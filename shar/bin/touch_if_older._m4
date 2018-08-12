@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+set -ue
+
+help() {
+    sed -n " 2,\$ {s/\$ourname/${0##*/}/g; s/^    //; p;}" <<\____eohd
+
+    NAME
+        $ourname - Touch FILE if it's older than AGE_TIMESPEC.
+
+    SYNOPSIS
+        $ourname -t AGE_TIMESPEC FILE
+
+    DESCRIPTION
+
+    EXAMPLES
+        $ourname -t "6 hours" ~/foo/bar
+
+    UPDATED: _m4_date
+____eohd
+}
+
+# ====================================================================
+# Copyright (c) 2016 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+ourname=${0##*/}
+
+help_if_no_args=1
+if [[ ${#} == 0 && -n $help_if_no_args ]] ;then
+    help
+    exit
+elif [[ ${1:-} == --help ]]; then
+    shift
+    help ""
+    exit
+fi
+
+
+# #################################################################### 
+# Main procedure.
+#   script start
+# #################################################################### 
+
+# main
+{
+
+if [[ ${1:-} == -t ]];then
+    shift
+    time_spec=$1
+    time_spec="$(date '+%R %F' --date "$time_spec ago")" 
+else
+    help
+    exit 1
+fi
+
+file_to_touch=$2
+
+if [[ ! -e $file_to_touch ]];then
+    
+    (
+        set -x
+        : "$file_to_touch" does not exist, so creating it.
+        touch "$file_to_touch"
+    ) || exit 1
+
+    # Fresh file $file_to_touch created OK.
+    exit 0
+fi
+
+# ====================================================================== 
+# Touch $file_to_touch if it's older than $date_time_ref.
+# ====================================================================== 
+
+ls -log "$file_to_touch"
+echo
+
+date_time_ref=$(mktemp ~/tmp/$ourname.timeref.XXXXXX)
+
+(
+    set -x
+    touch --date "$time_spec" $date_time_ref
+)
+
+(
+    set -x
+    
+    if find $date_time_ref -newer "$file_to_touch" |grep -q . ;then
+        : $file_to_touch is too old.
+        touch "$file_to_touch"
+    else
+        : "$file_to_touch fresh enough."
+    fi
+)
+
+rm -f $date_time_ref
+exit 0
+
+# ==================================================
+# main done.
+# ==================================================
+
+#main end
+}
+
+### End of File ###

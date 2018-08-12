@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+set -ue
+
+# --------------------------------------------------------------------
+# Synopsis: remove temp sub dir(s) one level below /tmp or $HOME/tmp  
+#   Sanity checking to block relative or other unsafe pathnames.
+#   keywords: rm -rf tmpdir
+# --------------------------------------------------------------------
+# Usage: $ourname DIR-PATHNAME [..DIR-PATHNAME]
+# --------------------------------------------------------------------
+# Rating: tone: tool used: sometimes stable: y TBDs: y notable: y
+# --------------------------------------------------------------------
+# TBD: use more and test, adjust to support sourcing, create shorter name w/symbolic link
+# --------------------------------------------------------------------
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2011/05/22 11:40:52 $   (GMT)
+# $Revision: 1.28 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/main-2010.11.26/lib/sh/RCS/_29r_sh.m4,v $
+#      $Log: _29r_sh.m4,v $
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2012 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# *****************************************************************
+# define env var dir-defs for our "uqjau tools"
+# *****************************************************************
+cd ${0%/*}/../../
+# $(dirname $0)
+  # cd 2 dirs up from ( ${0%/*} == $(dirname $0) )
+  # if  $0 has no "/"; 'source' below fails/we abort, that's OK (we do not support . in path)
+_29r=$PWD
+cd "$OLDPWD"
+
+cd ${0%/*}
+   # dirname of $0
+_29rev=${PWD##*/}
+   # Basename of dir below 'commands', 'scommands' or 'lib'; it contains the soft link
+   # to this script.
+cd "$OLDPWD"
+
+if ! test -f $_29r/package/$_29rev/main/etc/dirdefs; then
+  # create default dirdefs 
+  source $_29r/package/$_29rev/main/slib/seed_dirdefs.shinc
+else
+  source $_29r/package/$_29rev/main/etc/dirdefs
+    # not security risk if $0 is in correct commands dir
+    # dirdefs appends $_29rev suffix to some defs
+fi
+
+#--
+
+_rmtmp_dir()
+{
+(
+set -eu
+dir=$($_29C/_pn "$1")
+bn=$(/bin/basename "$dir")
+  # full path is safer
+
+if ! [[ $# = 1 ]];then
+  echo $FUNCNAME: exactly 1 dir pathname required >&2
+  return 1
+fi
+
+# validate: dir is simple subdir of /tmp or ~/tmp and owned by us
+case "$dir" in
+  /tmp/*)
+  TMP_ROOT=/tmp
+  subdir=$(find /tmp  -maxdepth 1 -mindepth 1 -user $(id -un) -type d -name "$bn")
+    # "$bn" can not be ".", it has to be a subdir of $TMP_ROOT
+  ;;
+  $HOME/tmp/*)
+  TMP_ROOT=$HOME/tmp
+  subdir=$(find ~/tmp -maxdepth 1 -mindepth 1 -user $(id -un) -type d -name "$bn")
+  ;;
+  *)
+  echo $FUNCNAME: \[$dir] pathname not supported >&2
+  echo '  must be 1st level subdir of /tmp or ~/tmp' >&2
+  return 1
+  ;;
+esac
+
+if [[ -n $subdir ]];then
+  if [[ $TMP_ROOT/$bn = $subdir ]] ; then
+    case $TMP_ROOT in
+      /tmp)
+        (set -x;: $FUNCNAME;rm -rf  /tmp/"$bn";:)
+      ;;
+      $HOME/tmp)
+        (set -x;: $FUNCNAME;rm -rf ~/tmp/"$bn";:)
+      ;;
+      *)
+        echo $FUNCNAME:Internal Error >&2
+        return 2
+      ;;
+    esac
+  else
+    echo $FUNCNAME: internal error: \[$TMP_ROOT/$bn] \!= \[$subdir] >&2
+    return 1
+  fi
+else
+  echo $FUNCNAME: \[$dir] not 1st level subdir of \[$TMP_ROOT], or not owned by \[$(id -un)] >&2
+  return 1
+fi
+)
+}
+
+## entry point:
+
+for d ; do
+  _rmtmp_dir "$d"
+done

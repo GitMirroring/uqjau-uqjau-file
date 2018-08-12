@@ -1,0 +1,286 @@
+#!/usr/bin/env bash
+set -e
+set -u
+
+# --------------------------------------------------------------------
+# Synopsis: Trivial wrapper to windows chkdisk, to run on a single drive
+#   in read only mode.  
+# --------------------------------------------------------------------
+#  year created: 2009
+# years updated: 2010
+# --------------------------------------------------------------------
+# Usage: $ourname DRIVERLETTER [DRIVERLETTER]...
+# --------------------------------------------------------------------
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2011/12/09 01:43:20 $   (GMT)
+# $Revision: 1.2 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/file-2011.05.22/win/bin/RCS/chkdsk_ro,v $
+#      $Log: chkdsk_ro,v $
+#      Revision 1.2  2011/12/09 01:43:20  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.1  2010/02/02 00:42:33  rodmant
+#      Initial revision
+#
+#      Revision 1.1  2009/07/18 23:55:48  rodmant
+#      Initial revision
+#
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2009 John Doe <vxnvxnbvx@gmail.com>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# ====================================================================
+# quality/maturity:
+# are test cases maintained?:
+# where are test cases?:
+# ontology/tags:
+# -------------------------------------------------------------------}
+
+# *****************************************************************
+# define env var dir-defs for our "$_29r tree" tools
+# *****************************************************************
+cd ${0%/*}/../../
+  # cd 2 dirs up from ( ${0%/*} == `dirname $0` )
+  # if $0 has no "/"; 'source' below fails/we abort, that's OK (we do not support . in path)
+_29r=$PWD
+cd "$OLDPWD"
+
+cd ${0%/*}
+   # dirname of $0
+_29rev=${PWD##*/}
+cd "$OLDPWD"
+
+source $_29r/package/$_29rev/main/etc/dirdefs
+  # not security risk if $0 is in correct commands dir
+  # dirdefs appends $_29rev suffix to some defs
+
+help()
+{
+ cat <<HELP_EOF 
+
+-${ourname}-
+Synopsis: read only chkdsk, intended to run as weekly cron job 
+
+Usage: $ourname
+  ( no switches are supported )
+
+FILES
+  /etc/local/.rc/.${me}rc
+
+  Ex
+
+    # 07:43:27 Sun 090322 0j tty2 2204 ~
+    # kathy adm_tsr $ cat /etc/local/.rc/.chkdsk_rorc
+    chkdsk_these_drives="c d"
+
+ENV
+  chkdsk_these_drives
+
+HELP_EOF
+
+   exit 0
+}
+
+
+source $_29lib/bash_common.shinc
+  # for summary of what is provided run this:
+  #   awk '/Overview-start/,/Overview-end/' $_lib/bash_common.shinc|less
+
+case ${1:-} in
+  --hHeElLpP) help "$@" ;exit ;;
+esac
+
+# **************************************************
+# Main procedure.
+# **************************************************
+#main
+{
+
+_email_on_unexpected_exit=${_email_on_unexpected_exit:-yes}
+_email_if_dying_on_trapped_sig=${_email_if_dying_on_trapped_sig:-no}
+# _email_if_errlog_exists=yes # for Example "errlog foo" => e-mail
+
+# ==================================================
+# Process optional parameters.
+# ==================================================
+opt_true=1 OPTIND=1
+  # OPTIND=1 only needed for 2nd and subsequent getopt invocations
+  # since shell's start up sets it to 1
+while getopts : opt_char
+  do
+     # Check for errors.
+     case $opt_char in
+       \?) >&2 echo "Unexpected option(-$OPTARG)."
+           exit 1;
+           ;;
+        :) >&2 echo "Missing parameter for option(-$OPTARG)."
+           exit 1;
+           ;;
+        p) >&2 echo "Option '-p' is currently not supported."
+           exit 1
+           ;;
+     esac
+
+     # Record the info in an "OPT_*" env var.
+     eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\""
+  done
+
+shift $(( $OPTIND -1 ))
+unset opt_true opt_char
+
+# =========================================================
+# log creation and purging
+# =========================================================
+#log=$(mk_log_rotating -p 60 -d 1)
+  # rotation: 60 periods of 1 day; log name prefix: {0..59}
+#log=$(mk_log_expire_named -e 30)
+  # logname contains a time to live string; -e 30 => expire after 30 days
+
+# --------------------------------------------------------------------{
+# ( optional block for configuring script w/rcfile )
+#
+#   read rcfile ( for env var defs );
+#   local rcfile for local setting, else look for site setting
+#
+#   to see what dirs $_29eloc and $_29team are for:
+#     awk '/## shared script rc files/, /^#-/' $_m/etc/dirdefs
+#
+# --------------------------------------------------------------------
+for dir in $_29eloc $_29team
+do
+  rcfile=$dir/${ourname}rc
+    # env vars impacted by rcfile:
+    #   imp!! LIST_VARS_CHANGED_HERE
+  if test -s "$rcfile"
+  then
+    source "$rcfile"
+    break #prefer local file
+  fi
+done
+unset rcfile dir
+# }
+
+# **************************************************
+# script start:
+# **************************************************
+if ! test -n "${chkdsk_these_drives:-}"
+then
+  echo "$ourname: set env var 'chkdsk_these_drives' w/space delimited list of drives to check"
+  echo "  you may do so in /etc/local/.rc/.${ourname}rc"
+  echo
+fi
+
+final_exit=""
+for d in ${chkdsk_these_drives:-C}
+do
+  case $d in
+    [a-zA-Z])
+    ;;
+    *)
+      echo $ourname:ERROR: expecting single drive letter >&2
+      exit 1
+    ;;
+  esac
+
+  set -x
+  (chkdsk "$d":)
+  _stat=$?
+  echo "$ourname:chkdsk: returned [$_stat]"
+  set +x
+  test  "$_stat" = 2 || final_exit=1
+
+done
+
+exit ${final_exit:-0}
+
+# handy ex output:
+#   + chkdsk C:
+#   The type of the file system is NTFS.
+# 
+#   WARNING!  F parameter not specified.
+#   Running CHKDSK in read-only mode.
+# 
+#   CHKDSK is verifying files (stage 1 of 3)...
+#   File verification completed.
+#   CHKDSK is verifying indexes (stage 2 of 3)...
+#   Index verification completed.
+#   CHKDSK is verifying security descriptors (stage 3 of 3)...
+#   Security descriptor verification completed.
+#   Correcting errors in the Volume Bitmap.
+#   Windows found problems with the file system.
+#   Run CHKDSK with the /F (fix) option to correct these.
+# 
+#     10482380 KB total disk space.
+#      6441512 KB in 23700 files.
+#         8076 KB in 2008 indexes.
+#            0 KB in bad sectors.
+#        97660 KB in use by the system.
+#        54464 KB occupied by the log file.
+#      3935132 KB available on disk.
+# 
+#         4096 bytes in each allocation unit.
+#      2620595 total allocation units on disk.
+#       983783 allocation units available on disk.
+#   + echo 'chkdsk_ro:chkdsk: returned [3]'
+#   chkdsk_ro:chkdsk: returned [3]
+#   + set +x
+
+
+# + set +x
+# + chkdsk e:
+# The type of the file system is NTFS.
+# Volume label is Storage.
+# 
+# WARNING!  F parameter not specified.
+# Running CHKDSK in read-only mode.
+# 
+# CHKDSK is verifying files (stage 1 of 3)...
+# File verification completed.
+# CHKDSK is verifying indexes (stage 2 of 3)...
+# Index verification completed.
+# CHKDSK is verifying security descriptors (stage 3 of 3)...
+# Security descriptor verification completed.
+# 
+#  302086259 KB total disk space.
+#    8735552 KB in 105086 files.
+#      31020 KB in 6151 indexes.
+#          0 KB in bad sectors.
+#     193939 KB in use by the system.
+#      65536 KB occupied by the log file.
+#  293125748 KB available on disk.
+# 
+#       4096 bytes in each allocation unit.
+#   75521564 total allocation units on disk.
+#   73281437 allocation units available on disk.
+# + echo 'chkdsk_ro:chkdsk: returned [2]'
+# chkdsk_ro:chkdsk: returned [2]
+
+
+# ==================================================
+# main done.
+# ==================================================
+: dropping through to main end #set -x makes this echo
+exit 0
+
+} #main end
+

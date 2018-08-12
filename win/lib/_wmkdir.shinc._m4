@@ -1,0 +1,99 @@
+#!/bin/false -meant2bsourced
+
+# ====================================================================
+# Copyright (c) 2012,2013 _Tom_Rodman_email
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+_wmkdir()
+{
+  _interact_or_script_funct
+  # --------------------------------------------------------------------
+  # Synopsis: Calls [cmd /c mkdir]. Supports -p; multiple dirs.  
+  #           Depends on _wmkdirR.  Is called by interactive shell: _wmkdir
+  # --------------------------------------------------------------------
+  (
+  set -eu
+  if [[ $1 == -p ]];then
+    shift
+    (_wmkdirR "$@") || return $?
+
+    return 0
+  fi
+
+  local _final_retval
+  for dir;do
+
+    if [[ $dir =~ [:\\] ]] ;then
+      dir="$(cygpath -au "$dir")"
+    fi
+    local parent=$(dirname "$dir")
+
+    if [[ -d $parent ]];then
+      local dos_pn="$(cygpath -aw "$dir")"
+      (
+      cd "$WINDIR" && (set -x;cmd /c mkdir "$dos_pn")
+      ) || return $?
+
+    else
+      echo $FUNCNAME:ERROR \[$parent] not a dir >&2
+      _final_retval=1
+    fi
+
+  done
+
+  return ${_final_retval:-0}
+  )
+}
+
+_wmkdirR()
+{
+  _interact_or_script_funct
+  # --------------------------------------------------------------------
+  # Synopsis: implements 'mkdir -p'. Called by _wmkdir
+  # --------------------------------------------------------------------
+  (
+  set -eu
+  local dir _err
+  source ${_29lib:-$_lib}/_pn_dirs_array_load.shinc
+  for dir; do
+
+    if [[ $dir =~ [:\\] ]] ;then
+      dir="$(cygpath -au "$dir")"
+    fi
+
+    # load_dirs_array -v "$dir"
+    load_dirs_array "$dir"
+
+    local d pn=""
+    for d in "${dirs_array[@]}";do
+      # special cases at left of pathname:
+        [[ -z $pn && $d = /  ]] && { pn=/;continue;} || :
+        [[ -z $pn && $d = // ]] && { pn=//;continue;} || :
+        [[ $pn = /  ]] && { pn=/$d;  continue;} || :
+        [[ $pn = // ]] && { pn=//$d; continue;} || :
+      # normal case:
+      pn=${pn:+$pn/}$d
+      if ! [[ -d "$pn" ]]  ;then
+        _wmkdir "$pn" || _err=1
+      fi
+    done
+  done
+
+  return ${_err:-0}
+  )
+}

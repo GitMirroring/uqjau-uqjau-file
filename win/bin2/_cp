@@ -1,0 +1,374 @@
+#!/usr/bin/env bash
+# source or run
+
+# --------------------------------------------------------------------
+# Synopsis: Nonrecursive file copy, using cmd.exe copy so windows
+#   permissions result.  (cygwin only)
+# --------------------------------------------------------------------
+# Usage: ourname SRC1 [SRC2 ...] DEST
+# --------------------------------------------------------------------
+# Options: none
+# --------------------------------------------------------------------
+
+# ==================================================================== 
+# Goals: Support interactive functions for speed, but also support
+#       script only approach
+# ==================================================================== 
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2013/03/03 01:31:43 $   (GMT)
+# $Revision: 1.13 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/file-2011.05.22/win/bin/RCS/_cp._m4,v $
+#      $Log: _cp._m4,v $
+#      Revision 1.13  2013/03/03 01:31:43  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.1  2013/01/21 03:38:15  rodmant
+#      Initial revision
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2013 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# == Software License ==
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+## all functions {
+
+_copy()
+{
+  : _func_ok2unset_ Source from the ".shinc" lib file: for interactive shell or script.
+  : copies exactly 1 file
+
+  (
+  if [[ $1 = -f ]];then
+    shift
+    overwrite="yes"
+  else
+    overwrite=""
+  fi
+
+  local src=$1
+  local dst=$2
+
+  if [[ ! -a "$src" ]];then
+    echo "$FUNCNAME:ERROR: [$src] does not exist" >&2
+    abort=1
+  fi
+
+  local out retval
+  local _dstfile
+  local abort=0
+  local RO_attrib_was_set=""
+
+  _attrib_dash_R_dstfile()
+  {
+    : may set global var RO_attrib_was_set
+    if _RO_attrib_set "$_dstfile";then
+      # _dstfile exists  w/read only attrib set
+      RO_attrib_was_set=y
+      _dstfile="$(cygpath -aw "$_dstfile")"
+      dst_is_win_path=1
+      attrib -R "$_dstfile"
+      # make writable
+    fi
+  }
+
+  [[ -d $dst ]] && dest_is_dir=yes || dest_is_dir=""
+
+  local dest_dirname="$(dirname "$dst")"
+  if [[ -z $dest_is_dir && ! -d $dest_dirname ]];then
+    echo "$FUNCNAME:ERROR: dest dir for [$dst] does not exist." >&2
+    abort=1
+  fi
+
+  if [[ -z $dest_is_dir && -a $dst ]]; then
+    : dest exists, given on CLI as a file pathname
+
+    if [[ -n $overwrite ]] ; then
+      :
+    else
+      echo $FUNCNAME:ERROR:file exists, use -f to overwrite >&2
+      return 1
+    fi
+
+    _dstfile=$dst
+    _attrib_dash_R_dstfile
+    
+  else
+    local src_bn="$(basename "$src")"
+    if [[ -n $dest_is_dir && -a $dst/$src_bn ]]; then
+      : dest given as dir pathname, dest file in that dir preexists
+      _dstfile=$dst/$src_bn
+
+      if [[ -z ${overwrite:-} ]]; then
+        echo $FUNCNAME:ERROR:[$_dstfile] exists, use -f to overwrite >&2
+        return 1
+      fi
+
+      _attrib_dash_R_dstfile
+
+    else
+      : dst is a pathname with a file /ie non dir/ basename
+      : dest dir exists but dest file does not
+      _dstfile=$dst
+    fi
+  fi
+
+  [[ $abort = 0 ]] || return 1
+
+  # absolute windows path required because of CD done prior to copy
+  src="$(cygpath -aw "$src")"
+  [[ -n ${dst_is_win_path:-} ]] || _dstfile="$(cygpath -aw "$_dstfile")"
+
+  # ==================================================================== 
+  # do the copy
+  # ==================================================================== 
+
+  # CWD for 'copy' must be a not UNC pathname, hence the 'cd "$WINDIR"':
+  if out=$(cd "$WINDIR";cmd /c copy /Y /V "$src" /B "$_dstfile" /B)
+  then 
+    retval=0
+  else
+    retval=$?
+    echo "$FUNCNAME:ERROR: $out" >&2
+  fi
+
+  if [[ $RO_attrib_was_set = y ]]; then
+    attrib +R "$_dstfile"
+      # restore original
+  fi
+
+  return $retval
+  )
+}
+
+two_files_md5sums_match()
+{
+  : _func_ok2unset_ Source from the ".shinc" lib file: for interactive shell or script.
+  perl -e '
+  use strict;
+  use warnings;
+  my @md5sum;
+  my $i=0;
+
+  while(<>)
+  {
+    if ( $_ =~ m{^([a-z0-9]{32}) \*\S+} )
+    {
+      $md5sum[$i++] = $1;
+    }
+    else
+    {
+      print STDERR "ERROR:unexpected: $_\n";
+    }
+
+    END
+    {
+      $? = 1 unless ( ($. == 2) && ($md5sum[0] eq $md5sum[1] ));
+    }
+  }
+  '
+
+  # ex STDIN:
+  #   6ddb4095eb719e2a9f0a3f95677d24e0 *1dta
+  #   6ddb4095eb719e2a9f0a3f95677d24e0 *6dta
+}
+
+show_details()
+{
+  : _func_ok2unset_ Source from the ".shinc" lib file: for interactive shell or script.
+  local s=$1
+  local dest=$2
+  local sums
+  local retval
+  if [[ -d $dest ]];then
+    destfile=$dest/$(basename  "$s")
+  else
+    destfile=$dest
+  fi
+
+  #date >> $destfile
+
+  if  sums=$(md5sum "$s" "$destfile" 2>&1)
+  then :
+  else
+    retval=$?
+    echo "$sums"
+    exit $retval
+  fi
+
+  if ! ( echo "$sums" | two_files_md5sums_match ); then
+    echo $FUNCNAME:ERROR:did not find matching md5sums: >&2
+    echo "$sums"|sed -e 's~^~  ~'
+    exit 1
+  fi
+  echo md5sum: ${sums#*$'\n'}
+
+  ls -logh "$destfile"
+  # echo
+}
+
+_cp()
+{
+  : _func_ok2unset_ Source from the ".shinc" lib file: for interactive shell or script.
+  (
+  set -eu
+  local i s dest
+
+  local OPT_v OPT_f opt_true=1 opt_char
+  OPTIND=1
+    # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+  while getopts vf opt_char
+  do
+     # save info in an "OPT_*" env var.
+     test "$opt_char" != \? && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" || return 1
+  done
+  shift $(( $OPTIND -1 ))
+
+  local argc=$#
+  
+  src_files=()
+    # arrays are global
+
+  for (( i=1; $i < $argc ;i += 1));do src_files+=("${!i}") ;done
+  dest=${!argc}
+  
+  for s in "${src_files[@]}";do
+    _copy ${OPT_f:+-f} "$s" "${dest%/}" || return $?
+  
+      # $ x=a/ ; echo ${x%/}
+      # a
+  
+    [[ -z ${OPT_v:-} ]] || show_details "$s" "${dest%/}"
+  
+  done
+  )
+}
+
+_BF()
+{
+  : _func_ok2unset_ Source from the ".shinc" lib file: for interactive shell or script.
+  (
+  set -eu
+  local s src src_dirname src_bn  bu_suffix  default_dest dest
+
+  local OPT_v=1;
+  [[ $1 = -v ]] || OPT_v=""
+
+  for s; do
+    # create a backup copy of "$1"
+    src=$s
+    src_dirname="$(dirname "$src")"
+    src_bn="$(basename "$src")"
+    bu_suffix=$(date '+%Y_%m%d')
+
+    default_dest="$src_dirname/$src_bn.$bu_suffix"
+    if [[ -a $default_dest ]]; then
+      dest="$src_dirname/$src_bn.$(date '+%Y_%m%d_%H%M')"
+    else
+      dest=$default_dest
+    fi
+
+    echo cp to: \[$dest]
+    _cp ${OPT_v:+-v} "$s" "$dest"
+  done
+  )
+}
+
+if [[ -n ${_lib:-} ]]; then
+  source ${_lib}/attrib_win.shinc
+  source $_lib/fileutils-misc.shinc
+fi
+
+## end all functions }
+
+return 0 &>/dev/null || true
+
+set -ue
+
+# *****************************************************************
+# define env var dir-defs for our "uqjau tools"
+# *****************************************************************
+cd ${0%/*}/../../
+# $(dirname $0)
+  # cd 2 dirs up from ( ${0%/*} == $(dirname $0) )
+  # if  $0 has no "/"; 'source' below fails/we abort, that's OK (we do not support . in path)
+_29r=$PWD
+cd "$OLDPWD"
+
+cd ${0%/*}
+   # dirname of $0
+_29rev=${PWD##*/}
+   # Basename of dir below 'commands', 'scommands' or 'lib'; it contains the soft link
+   # to this script.
+cd "$OLDPWD"
+
+if ! test -f $_29r/package/$_29rev/main/etc/dirdefs; then
+  # create default dirdefs 
+  source $_29r/package/$_29rev/main/slib/seed_dirdefs.shinc
+else
+  source $_29r/package/$_29rev/main/etc/dirdefs
+    # not security risk if $0 is in correct commands dir
+    # dirdefs appends $_29rev suffix to some defs
+fi
+
+#--
+
+source $_29lib/bash_common.shinc
+  # for summary of what is provided run this:
+  #   sed -n '2,/-end-of-help/p' $_lib/bash_common.shinc|less
+
+if [[ ! ${OSTYPE:-} = cygwin ]];then
+  echo $ourname:supported only on cygwin
+  exit 1
+fi
+
+source $_29lib/fileutils-misc.shinc
+source ${_29lib}/attrib_win.shinc
+#--
+# ####################################################################
+# Main procedure.
+#   script start
+# ####################################################################
+# main
+{
+
+if [[ $ourname == _BF ]];then
+
+  ### _BF personality
+  _BF "$@"
+
+else
+  ### normal personality
+  _cp "$@" || exit $?
+fi
+
+# ==================================================
+# main done.
+# ==================================================
+: dropping through to main end #set -x makes this echo
+exit 0
+
+#main end
+}

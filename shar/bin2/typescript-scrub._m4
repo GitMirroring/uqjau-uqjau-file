@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+
+# -------------------------------------------------------------------- 
+# Synopsis: Filter files created by 'script' utility removing
+#   TERMinal escape codes.
+# -------------------------------------------------------------------- 
+# Usage: $ourname FILE1 [FILE2..]
+# -------------------------------------------------------------------- 
+
+# ====================================================================
+# Copyright (c) 2011, 2013 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+# Rating: tone: tool used: rarely stable: n TBDs: y 
+# --------------------------------------------------------------------
+# TBD: test and enhance
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+set -ue
+
+for f in "$@"
+do
+  if $( perl -ne 'if(m{\033}) 
+    { $has_escape=1;close ARGV;} 
+    END { exit 1 unless($has_escape); }' "$f" )
+  then
+    echo "### $f ###"
+    echo
+    perl -pe 's/\e([^\[\]]|\[.*?[a-zA-Z]|\].*?\a)//g' "$f" |col -b
+      # Above perl subst from:
+      # http://www.commandlinefu.com/commands/view/2318/fix-a-typescript-file-created-by-the-script-program-to-remove-control-characters
+    echo
+  else
+    echo WARNING:no escape chars in \["$f"], skipping
+  fi
+done

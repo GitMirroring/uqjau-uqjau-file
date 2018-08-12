@@ -1,0 +1,84 @@
+#!/usr/bin/env perl
+
+# --------------------------------------------------------------------
+# Synopsis: count lines ending with \n, and \r\n separately; ie
+# total DOS text lines, and UNIX text lines separately.  If any
+# \r is not at end of line, display those lines and exit w/code 2.
+# --------------------------------------------------------------------
+# Usage: 
+#   $ourname   FILENAME
+#     # exactly 1 filename supported
+#     # ( STDIN *not* supported )
+# --------------------------------------------------------------------
+# Rating: tone: tool used: monthly provincial: n stable: y TBDs: n interesting: somewhat
+# -------------------------------------------------------------------- 
+
+# --------------------------------------------------------------------
+# $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/bin/RCS/_txt._m4,v $
+# $Date: 2012/01/16 01:16:40 $ GMT    $Revision: 1.11 $
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2010, 2011 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+our $ourname;
+($ourname  = $0) =~ s:.*/::g;
+
+unless  ( -T ("$ARGV[0]") )
+{
+  printf STDERR "$ourname: [%s] apparently not a simple text file, aborting.\n", $ARGV[0];
+  print  STDERR "  You might try '_txt-any' which handles binary files.\n";
+  exit;
+}
+
+while(<>)
+{ if (m{\r$}) 
+  { $doslines++; }
+  else
+  { $unixlines++; }
+
+  if (m{\r.+$}) 
+  { $us = 1;
+    push(@badlines,$_) ;
+  }
+}
+
+END
+{
+  if ($doslines or $unixlines) 
+  { printf "$ARGV: UNIX: %d DOS: %d\n",$unixlines,$doslines;
+
+    if ($us) 
+    { print STDERR "UNsafe for filters: dos2unix or unix2dos: $ARGV\n";
+      print STDERR "  found carriage return (\"\\r\") character NOT at EOL:\n\n";
+      map(s:\r:\\r:g,@badlines);
+      map(s:^:    :,@badlines);
+      print STDERR @badlines;
+      $?=2 ;
+    } 
+    else 
+    { exit 0; }
+  }
+  else
+  { print STDERR "no DOS nor UNIX lines detected in $ARGV\n";
+    exit 1; 
+  }
+
+}
+

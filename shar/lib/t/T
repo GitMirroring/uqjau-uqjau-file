@@ -1,0 +1,55 @@
+#!/bin/bash -eu
+
+eval "$(_29r_dirdefs)"
+
+_is_basename__T()
+{
+  # lop off "__T"
+  local func=${FUNCNAME%__T}
+  
+  (
+    source $_29lib/fileutils-misc.shinc
+
+    t1()
+    {
+      local fail
+      ( set -x; $func ../ ;exit $? )                  && let fail++ || :
+      ( set -x; $func "" ;exit $? )                   && let fail++ || :
+      ( set -x; $func ./ ;exit $? )                   && let fail++ || :
+      ( set -x; $func ./a/./b ;exit $? )              && let fail++ || :
+      ( set -x; $func ./a/.. ;exit $? )               && let fail++ || :
+      ( set -x; $func ./a.. ;exit $? )                || let fail++ || :
+      ( set -x; $func ./a. ;exit $? )                 || let fail++ || :
+
+      if [[ -n $fail ]] ;then
+        echo $FUNCNAME:failed: $fail
+        return 1
+      else
+        echo $FUNCNAME:passed
+        return 0
+      fi
+    }
+    
+    t2()
+      {
+        echo ho ho
+        argsshow "$@"
+    }
+    
+    ## main
+    if [[ $1 =~ t[0-9] ]];then
+      test=$1
+      shift
+    fi
+    
+    $test "$@"
+  )
+}
+
+## main
+main_test_suite=$1
+
+if egrep -q "${main_test_suite}__T\(\)" "$0";then
+  shift
+  ${main_test_suite}__T "$@"
+fi

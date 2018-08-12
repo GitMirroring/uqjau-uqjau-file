@@ -1,0 +1,66 @@
+#!/usr/bin/env perl
+
+use strict;
+use warnings;
+use Carp;
+use Cwd q{abs_path};
+
+# Credit for this to: user 'hsinclai': http://www.perlmonks.org/?node_id=362731
+
+# ====================================================================
+# Copyright (c) 2014 _Tom_Rodman_email
+# --------------------------------------------------------------------
+
+# == Software License ==
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+my $ourname;
+($ourname  = $0) =~ s:.*/::g;
+
+sub usage()
+{
+  (my $out =  <<__EOHD ) =~ s/^  //msg ;
+  $ourname uses Cwd's abs_path so that "Symbolic links and
+  relative-path components ("." and "..") are resolved to return the
+  canonical pathname".  Given a pathname as it's only argument, it
+  returns the canonical pathname. Useful when 'readlink' not installed.
+
+  Usage: $ourname EXISTING_PATHNAME
+__EOHD
+  print "$out";
+}
+
+if ( $#ARGV + 1 != 1   or   $ARGV[0] eq "--help" )
+  { 
+    usage(); 
+    exit 1; 
+  }
+
+my $pathname = $ARGV[0];
+
+if ( ! -e $pathname )
+  {
+    printf STDERR "$ourname: [$pathname] does not exist\n";
+    exit 1;
+  }
+
+my $out = abs_path ($pathname) || 
+  croak "$ourname: ERROR:\n  [$!]\n";
+
+print "$out\n";
+exit 0;
+

@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -ue
+
+# --------------------------------------------------------------------
+# Synopsis: STDIN saved to env var $msg. Does "In-place" perl edit w/a
+# backup done on FILE_PATHNAME, using edit code in PERL_SUBST_EXPR;
+# assumed this code will use the (possibly multi-line) $msg string.
+# --------------------------------------------------------------------
+# Usage: ourname -e PERL_SUBST_EXPR FILE_PATHNAME
+# --------------------------------------------------------------------
+# Ex: appends STDIN "$msg" after line starting w/3:
+#
+#   cd /tmp && seq 6 > foo && echo -e 'bam\nzap'|$_c/edit_file_using_stdin-msg -e '"s<^(3)><\${1}\n$msg>"' foo && cat foo
+#
+# --------------------------------------------------------------------
+# Rating: tone: ad hoc tool used: rarely stable: y 
+# --------------------------------------------------------------------
+
+# --------------------------------------------------------------------
+# Define dir var definitions for _29r tree
+# --------------------------------------------------------------------
+
+# *****************************************************************
+# define env var dir-defs for our "uqjau tools"
+# *****************************************************************
+cd ${0%/*}/../../
+# $(dirname $0)
+  # cd 2 dirs up from ( ${0%/*} == $(dirname $0) )
+  # if  $0 has no "/"; 'source' below fails/we abort, that's OK (we do not support . in path)
+_29r=$PWD
+cd "$OLDPWD"
+
+cd ${0%/*}
+   # dirname of $0
+_29rev=${PWD##*/}
+   # Basename of dir below 'commands', 'scommands' or 'lib'; it contains the soft link
+   # to this script.
+cd "$OLDPWD"
+
+if ! test -f $_29r/package/$_29rev/main/etc/dirdefs; then
+  # create default dirdefs 
+  source $_29r/package/$_29rev/main/slib/seed_dirdefs.shinc
+else
+  source $_29r/package/$_29rev/main/etc/dirdefs
+    # not security risk if $0 is in correct commands dir
+    # dirdefs appends $_29rev suffix to some defs
+fi
+
+
+#--
+
+ourname=${0##*/}
+
+source $_29lib/requote_args_using_xtrace.shinc
+
+if [[ $1 = -e ]];then
+  perl_edit="$2"
+  shift
+  shift
+fi
+
+file=$(requote_args_using_xtrace "$1")
+  # so eval does not munge it
+
+backup_suf=.$(date '+%Y.%m.%d.%H%M%S')
+
+## main
+echo $ourname: reading STDIN >&2
+msg=$(sed -e 's~^~  ~')
+echo $ourname: editing $file >&2
+
+(set -x;eval perl -i$backup_suf -pe $perl_edit $file )
+  # Ex
+  #   # CAREFUL: perl one liner in $ourname is wrapped in a 'bash eval'. bash interpolation of $msg must be delayed
+  #   perl_edit='"s<^(:fresh.*$)><\${1}\n\$msg>"'
+

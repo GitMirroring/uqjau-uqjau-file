@@ -1,0 +1,98 @@
+#!/usr/bin/env perl
+$^W=1;
+  # equivalent to 'perl -w'
+use strict;
+
+# --------------------------------------------------------------------
+# Synopsis: 
+#   filter passes input to output if below conditions met
+#
+#   STDIN is a list of pathnames
+#
+#   If a given file has a mod timestamp within the specified
+#   min and max age (in days) then it is printed to STDOUT
+#
+#   defaults:
+#     min age == 0 days
+#     max age == ~ 100 years
+# --------------------------------------------------------------------
+# Usage: $ourname [-m LOWER_BOUND_OF_AGE_IN_DAYS]  \
+#                 [-M UPPER_BOUND_OF_AGE_IN_DAYS] [-v] < file_list
+#   Where -v => verbose.
+# --------------------------------------------------------------------
+# Rating: tone: tool used: rarely stable: y 
+# --------------------------------------------------------------------
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2009/10/21 13:14:16 $   (GMT)
+# $Revision: 1.3 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/file/shar/bin/RCS/fileage-range.fltr,v $
+#      $Log: fileage-range.fltr,v $
+#      Revision 1.3  2009/10/21 13:14:16  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.2  2009/07/18 22:40:01  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.1  2009/07/18 15:20:52  rodmant
+#      Initial revision
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) Jul 2009 Tom Rodman <Rodman.T.S@gmail.com>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+# 
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+# 
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+use Getopt::Std;
+
+our($_29r, $_29rev, $ourname);
+
+our $ourname;
+($ourname  = $0) =~ s:.*/::g;
+
+our($opt_m,$opt_M,$opt_v);
+
+my ($verbose, $file, $age, $lower_bound_age, $upper_bound_age);
+
+## main
+getopts('vm:M:');
+
+$verbose = $opt_v || 0;
+$lower_bound_age = $opt_m || 0;
+$upper_bound_age = $opt_M || 36525;
+  # 100 years is about 100 * 365.25
+
+## STDIN should be a list of files
+while(<>) 
+  {
+    chomp($file = $_);
+    unless ( $age = -M $file ) 
+      {
+        print STDERR "$ourname: skipping [$file] - cannot get mod timestamp\n";
+        next;
+      }
+
+    if ( ( $age > $lower_bound_age ) && ( $age < $upper_bound_age ) )
+      { print "$file\n";}
+      else
+      { 
+        printf STDERR "$ourname: skipping [$file] since age is [%9.2f]\n", $age
+          if ($verbose);
+      }
+  }

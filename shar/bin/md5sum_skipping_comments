@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -eu
+
+# --------------------------------------------------------------------
+# Synopsis: filter, expecting list of files on STDIN.  Deletes
+#   shell style comments, then does md5sum.
+# --------------------------------------------------------------------
+# Usage: a filter, no switches or args supported
+# --------------------------------------------------------------------
+# Rating: tone: ad hoc tool used: rarely stable: y TBDs: y 
+# --------------------------------------------------------------------
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2010/09/18 13:05:17 $   (GMT)
+# $Revision: 1.5 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/file/shar/bin/RCS/md5sum_skipping_comments,v $
+#      $Log: md5sum_skipping_comments,v $
+#      Revision 1.5  2010/09/18 13:05:17  rodmant
+#      *** empty log message ***
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2004,2009,2010 Tom Rodman <Rodman.T.S@gmail.com>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+md5sum_skipping_comments()
+{
+ for f ; do
+   if test -f "$f" ; then
+     #echo ${FUNCNAME}: reading \[$f\] >&2
+     BUF=$(perl -pe 's/^(.*?)#.*/$1/ if $. >1' "$f")
+     echo $f $(echo "$BUF"|md5sum)
+   else
+     echo ${FUNCNAME}:ERROR: "[$f]" not a file >&2
+   fi
+ done
+}
+export -f md5sum_skipping_comments
+
+## main
+
+xargs bash -c 'md5sum_skipping_comments "$@"' ourshell
+
+# ==================================================
+# main done.
+# ==================================================
+exit 0
+

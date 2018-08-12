@@ -1,0 +1,70 @@
+#!/usr/bin/env perl
+# -------------------------------------------------------------------{
+# Synopsis: # Cleanup "dir-only trees".  Remove empty dirs and the
+#   resulting empty dirs below and including a given dir.
+# ------------
+# Usage: $ourname dir-pathname
+#   (exactly 1 dir arg)
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2010 Tom Rodman <Rodman.T.S@gmail.com>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+$^W=1;
+
+my $ourname;
+($ourname  = $0) =~ s:.*/::g;
+
+# This script started by running:
+#   find2perl . -depth -type d -print
+
+use strict;
+use File::Find ();
+
+my $dir = $ARGV[0];
+
+die "$ourname:ERROR:[$!]\nexpecting exactly 1 arg, which must be a directory pathname\n"
+  unless( -d $dir );
+
+# Set the variable $File::Find::dont_use_nlink if you're using AFS,
+# since AFS cheats.
+
+# for the convenience of &wanted calls, including -eval statements:
+use vars qw/*name *dir *prune/;
+*name   = *File::Find::name;
+*dir    = *File::Find::dir;
+*prune  = *File::Find::prune;
+
+sub wanted;
+
+# Traverse desired filesystems
+File::Find::finddepth({wanted => \&wanted, no_chdir => 1}, $dir);
+  # notice no_chdir => 1 above, do perl always stays in CWD which
+  # allows rmdir $File::Find::name to work
+exit;
+
+sub wanted {
+    my ($dev,$ino,$mode,$nlink,$uid,$gid);
+
+    (($dev,$ino,$mode,$nlink,$uid,$gid) = lstat($_)) &&
+    -d _ && do {
+    #print "$name\n";
+    rmdir $File::Find::name ||
+      die "$ourname:WARNING:[$!]\n  when trying to \n  rmdir [$File::Find::name]\n";
+    }
+}
+

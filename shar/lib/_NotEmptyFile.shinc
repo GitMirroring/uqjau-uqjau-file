@@ -1,0 +1,55 @@
+#!/bin/false -meant2Bsourced
+
+# --------------------------------------------------------------------
+# Synopsis: File exists and is not empty. (Shell function.)
+# Helpful error msgs.
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2010 Tom Rodman <Rodman.T.S@gmail.com>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# --------------------------------------------------------------------
+# $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/lib/RCS/_NotEmptyFile.shinc,v $
+# $Date: 2011/05/22 11:44:17 $ GMT    $Revision: 1.4 $
+# --------------------------------------------------------------------
+
+_NotEmptyFile()
+{
+  local ourname=${0##*/}
+
+  if test -n "${1:-}"; then
+    local file=$1
+  else
+    echo "$ourname:$FUNCNAME: exactly one argument required" >&2
+    return 1
+  fi
+
+  if test -d "$file" ; then
+    echo "$ourname:$FUNCNAME:ERROR: [$file] is a directory" >&2
+    return 1
+  elif ! test -f "$file"; then
+    echo "$ourname:$FUNCNAME:ERROR: [$file] not a regular file" >&2
+    return 1
+  fi
+
+  if ! test -s "$file"; then
+    echo "$ourname:$FUNCNAME:ERROR: [$file] empty" >&2
+    return 1
+  fi
+
+  return 0
+}

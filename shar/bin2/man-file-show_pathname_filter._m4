@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -ue
+Ourpathname=$0
+
+# --------------------------------------------------------------------
+# Synopsis: Read man page file pathnames from STDIN and show contents.
+# --------------------------------------------------------------------
+# --------------------------------------------------------------------
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2011/05/22 11:40:52 $   (GMT)
+# $Revision: 1.28 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/main-2010.11.26/lib/sh/RCS/_29r_sh.m4,v $
+#      $Log: _29r_sh.m4,v $
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2014 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+# Credit: --http://unix.stackexchange.com/questions/15855/how-to-dump-a-man-page
+
+ourname=${0##*/}
+TMPD=$(mktemp -d /tmp/$ourname.XXXXX)
+
+(
+IFS=""
+while read -r f;do 
+  if [[ $f =~ gz$ ]];then
+    cp $f $TMPD
+    cd $TMPD
+    fbn=${f##*/}
+    gzip -d ./$fbn
+    echo  ./${fbn%.gz}|$Ourpathname
+    rm -f ./${fbn%.gz}
+  else
+    (
+    set -x
+    groff -t -e -mandoc -Tascii $f
+    )
+  fi
+done 2>&1 |col -bx 
+)
+
+rmdir $TMPD
+
+### End of File ###

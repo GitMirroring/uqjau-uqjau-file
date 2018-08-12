@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+
+# -------------------------------------------------------------------
+# Synopsis: List of non random basenames. For testing file and dir
+# purge scripts.
+# --------------------------------------------------------------------
+# Usage: ourname [-r]
+# --------------------------------------------------------------------
+# See also function: _rand_basename
+
+_29R_DIRDEF
+
+# --
+# main
+
+_list()
+{
+cat <<\_EOHD_
+  $PATH
+  ${PATH}  
+  $HOME${HOME}
+  $(date)   
+  `date`          
+  x=123 
+  `pwd`
+  $(pwd -P)
+  eval echo $PATH       
+  `eval echo $PATH`
+  $$(date)  
+  hi;hi:ho::
+  \\\\\ z   
+_EOHD_
+
+}
+
+if [[ ${1:-} == -r ]];then
+  shift
+  _list | sed -eG|$_29c/paragraph-random 
+else
+  _list
+fi

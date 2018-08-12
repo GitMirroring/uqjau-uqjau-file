@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+
+# -------------------------------------------------------------------- 
+# Synopsis: "tar tf" "touch". Untar archive, then empty out all
+#   files, preserving timestamps.  Positions one to find them
+#   w/'locate'. "tar tf touch"
+# -------------------------------------------------------------------- 
+# Usage: $ourname [-f] [-C PARENTDIR] TARFILE1 [TARFILE2..]
+#   -f      Ignore nonzero exit from 'tar tf'
+#   PARENTDIR defaults to "./". PARENTDIR/. contains destination untar dir.
+# -------------------------------------------------------------------- 
+# Env
+#   DEBUG                set to 1 for verbose
+#   _UNTAR_SUP           Extra switches for untar.  
+#                        ex:
+#                           _UNTAR_SUP="--exclude 'tmp/*'  --exclude 'dev/*'"
+# -------------------------------------------------------------------- 
+# Rating: tone: tool used: rarely stable: y notable: y
+# -------------------------------------------------------------------- 
+
+# ====================================================================
+# Copyright (c) 2013 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+set -eu
+ourname=${0##*/}
+
+[[ -n ${DEBUG:-} ]] && DEBUG='set -x' || :
+
+# ==================================================
+# parse commandline switches
+# ==================================================
+opt_true=1 OPTIND=1
+  # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+while getopts fC: opt_char
+do
+   # save info in an "OPT_*" env var.
+   test "$opt_char" != \? && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+     return 1 &>/dev/null
+done
+shift $(( $OPTIND -1 ))
+unset opt_true opt_char
+###
+
+parentdir=${OPT_C:-$PWD}
+
+mkdir -p "$parentdir"
+parentdir="$(_pn "$parentdir")"
+
+for file;do  # {
+  tarfile="$(_pn "$file")"
+  [[ -s $tarfile ]] || { echo $ourname: [$tarfile] not there or empty >&2; exit 1; }
+
+  tarfile_bn=${tarfile##*/}
+  dest_dir=$parentdir/${tarfile_bn}_
+
+  if [[ -d $dest_dir ]];then
+    echo "$ourname:ERROR: aborting since [$dest_dir] exists" >&2
+    exit 1
+  fi
+
+  if grep -qi compressed "$tarfile";then
+    uncompress=z
+  else
+    uncompress=""
+  fi
+
+  # create scratch area to untar a temp copy of archive
+  mkdir -p ~/tmp
+  TMPdir=$(${DEBUG:-:};mktemp -d ~/tmp/$ourname.XXXXX)
+  cd $TMPdir
+  mkdir _tar_tvf_touch
+
+  # cleanup trap
+  #trap '(${DEBUG:-:};set -eu; cd $TMPdir; [[ -d _tar_tvf_touch ]] && { rm -rf _tar_tvf_touch; cd ..; rmdir $TMPdir;} )'  EXIT
+
+  # untar
+  tar_err=$(mktemp ~/tmp/$ourname.tar_err.XXXXXXX)
+  cd $TMPdir/_tar_tvf_touch
+  ( 
+    ${DEBUG:-:}
+    eval tar --exclude "dev/*" ${_UNTAR_SUP:-} -\${uncompress:-}xf \$tarfile 2> $tar_err || echo tar retval: \[$?] >> $tar_err 
+      # untarring /dev/* creates special files which are troublesome
+  )
+
+  sed -i -e "/tar: Substituting \`.' for empty member name/d" $tar_err
+    # remove acceptable warnings from tar STDERR log
+
+  ( ${DEBUG:-:}; cd ..; set -e; chmod -R u+rwx _tar_tvf_touch/ ) || exit 1
+    # above chmod: for corner cases where owner can not cd or read some of the dirs 
+
+  if [[ -s $tar_err ]];then
+    echo $ourname:ERRORs from [tar -${uncompress:-}xf $tarfile]:
+    sed -e 's~^~  ~' $tar_err |cat -A
+
+    if [[ -z ${OPT_f:-} ]];then
+      exit 1
+    else
+      echo -e "$ourname:WARNING: continuing even after tar errors since -f switch present\n" >&2
+    fi
+  fi
+
+  # zero out files, preserving timestamps
+  time_ref=$(mktemp ~/tmp/$ourname.time_ref.XXXXXX)
+
+  cd $TMPdir
+  find _tar_tvf_touch -type f |while read -r f
+  do 
+    (
+    ${DEBUG:-:}
+    set -eu
+    touch --reference "$f" $time_ref
+    chmod +rw "$f"
+    true > "$f"
+    touch --reference $time_ref "$f"
+    ) ||
+    kill 0;
+  done
+
+  # copy tree to final dir
+  mkdir -p $dest_dir
+  (${DEBUG:-:};cp -a _tar_tvf_touch/. "$dest_dir")
+
+done  # }

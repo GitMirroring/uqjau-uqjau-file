@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+set -eu
+ourname=${0##*/}
+
+
+# ====================================================================
+# Copyright (c) 2012 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+# --------------------------------------------------------------------
+# $Source: /usr/local/7Rq/package/cur/backup-2011.05.26/shar/bin2/RCS/update-rsync2-cwd._m4,v $
+# $Date: 2011/07/15 00:55:19 $ GMT    $Revision: 1.30 $
+# --------------------------------------------------------------------
+set -x
+
+_untar_URL()
+{
+  # --------------------------------------------------------------------
+  # Synopsis: wget tarfile and untar to temp dir, echo pathname to
+  #   toplevel subdir in untarred temp dir.
+  # --------------------------------------------------------------------
+  # Usage: $ourname tarfile_URL
+  # --------------------------------------------------------------------
+  : Rating: tone: handy tool used: yes stable: y TBDs: y
+  # --------------------------------------------------------------------
+
+  : assumes just one toplevel dir in tarfile
+  : echos \$untarred_dir_pathname
+  (
+  set -eu
+
+  tar2get=$1
+
+  # --------------------------------------------------------------------
+  # determine compression type from tarfile extension
+  # --------------------------------------------------------------------
+  exten=${tar2get##*.}
+  case $exten in
+    bz2)
+      uncompressSW=j
+    ;;
+    tar)
+      uncompressSW=""
+    ;;
+    *)
+      uncompressSW=z
+    ;;
+  esac
+
+  # -------------------------------------------------------------------- 
+  # wget and untar to temp dir
+  # -------------------------------------------------------------------- 
+  downloaddir=$(mktemp -d /tmp/$ourname.dl.XXXXXXXX)
+  wget_err=$(   mktemp    /tmp/$ourname.wget_err.XXXXXXXX)
+
+  echo $FUNCNAME: wget of \[$tar2get] >&2
+  wget --cache=off -O - "$tar2get" 2>$wget_err |
+    tar -C "$downloaddir" -${uncompressSW}xpf -
+
+  [[ ${PIPESTATUS[0]} = 0 ]] ||
+  { cat $wget_err; return 1; }
+
+  rm -f $wget_err
+
+  # -------------------------------------------------------------------- 
+  # report back top level sub dir we untarred
+  # -------------------------------------------------------------------- 
+
+  # assumption untar creates exactly 1 subdir
+  cd $downloaddir
+  subdir=$(find . -maxdepth 1 -mindepth 1 -type d 2>&1)
+  
+  if [[ -d "$subdir" ]];then
+    echo $PWD/${subdir#./}
+    return 0
+  else
+    {
+    echo $FUNCNAME:ERROR: expecting single subdir below $PWD, but find said:
+    sed -e 's/^/  /' <<<"$subdir"
+    } >&2
+    return 1
+  fi 
+  )
+}
+
+_untar_URL_orig()
+{
+  # TBD: resurrect ??
+
+  : assumes just one toplevel dir in tarfile
+  : echos \$untarred_dir_pathname
+  : To remove untarred tree later, run:
+  :   "\${untarred_dir_pathname}"/../_untar_pkg-cleanup.sh
+  :
+  : Support local tarfiles also.
+  (
+  set -eu
+  tar2get=$1
+
+  if [[ -f $tar2get ]]; then
+    # simple local tarfile
+    tar_dl=$tar2get
+  else
+    # -------------------------------------------------------------------- 
+    # download tarfile w/wget
+    # -------------------------------------------------------------------- 
+    tar_dl="$($_29c/_dl "$tar2get")"
+      # to delete tarfile run "${tar_dl}-cleanup.sh" 
+
+    # (set -x;ls $tar_dl)
+  fi
+
+  # -------------------------------------------------------------------- 
+  # untar to tempdir
+  # -------------------------------------------------------------------- 
+  untarred_dir_pathname=$($_29C/_untartmp "$tar_dl")
+    # pathname above includes the dir tha was the top level dir in archive
+  echo "$untarred_dir_pathname"
+
+  # -------------------------------------------------------------------- 
+  # delete tarfile if it was downloaded
+  # -------------------------------------------------------------------- 
+  if [[ -f "${tar_dl}-cleanup.sh" ]];then
+    "${tar_dl}-cleanup.sh"
+  fi
+  )
+}
+
+## entry point
+
+return 0 2>/dev/null || true ###  Return if script was sourced.
+                             ###
+                             ###  Return fails with a syntax error
+                             ###  when not sourcing, then want to
+                             ###  continue on in main
+
+## main
+
+_untar_URL "$1"

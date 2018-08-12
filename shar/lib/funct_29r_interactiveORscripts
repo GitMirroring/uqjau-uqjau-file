@@ -1,0 +1,15 @@
+# Do NOT edit, instead edit "MK_funct_29r_interactiveORscripts", and run make.
+
+# _29r specific functions sourced by interactive shell
+# which also may be sourced by scripts. 
+
+# *.shinc files sourced here may also serve 
+# as libs, that support symlinks named after the lib supported functions
+# where said sym links are put in a dir which is in PATH.
+
+_source $_lib/fileutils-misc.shinc
+_source $_lib/_ev.shinc
+_source $_lib/misc._m4.shinc
+_source $_lib/misc_for_scripts_or_interact.shinc
+_source $_lib/_29r_misc.shinc
+_source $_lib/nofork_scripts_or_interact.shinc

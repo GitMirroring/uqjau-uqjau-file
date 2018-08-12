@@ -1,0 +1,33 @@
+#!/bin/bash
+
+# SYNOPSIS: Send email to $TOlist_space_delim if disk used percent for $MOUNTPT dir is more than $MAX_PERCENT.
+# DEPENDS: uqjau tools should be in PATH.
+
+set -ue
+
+ourname=${0##*/}
+
+MOUNTPT=${MOUNTPT:-/}
+
+df=$(diskuse_for_mountpt_via_df $MOUNTPT)
+
+MAX_PERCENT=${MAX_PERCENT:-85}
+
+if (( $df > $MAX_PERCENT ));then
+
+    if ! perl -e 'use MIME::Entity;' >/dev/null 2>&1 ; then
+
+        # If perl lib MIME::Entity not installed, try user's local lib.
+        source ~/iBASHrc/profile.d/usersTSR/perl/nonroot/local_lib_setup.shinc
+    fi
+
+    set -x
+    < /dev/null  _simple_MTA_v0.pl \
+        -f support@ringlead.com \
+        -t "${TOlist_space_delim:-trodman@ringlead.com}" \
+        -s "WARNING: /data/httpd: [${df}%] used. <end of msg."  \
+        -b text/plain
+fi
+
+# Ex test for cronjob:
+#     env -i HOME=~ PATH=/usr/bin:/usr/local/7Rq/commands/cur MAX_PERCENT=57 TOlist_space_delim=jdoe@example.com MOUNTPT=/var ./diskwatch-mountpt

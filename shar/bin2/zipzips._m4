@@ -1,0 +1,235 @@
+#!/usr/bin/env bash
+set -ue
+
+# --------------------------------------------------------------------
+# Synopsis: find all jars, ears, wars, zip files below given
+#   dir and save them in one zip file.
+# --------------------------------------------------------------------
+# Usage: $ourname DIR
+# --------------------------------------------------------------------
+# Options:
+# Examples:
+# Files:
+#   external tools invoked, config files
+# Environment:
+#   external env var dependencies
+# Description:
+# Logs:
+# Error codes:
+# Globals:
+# Inputs: 
+# Outputs: 
+# --------------------------------------------------------------------
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2012/02/04 14:19:13 $   (GMT)
+# $Revision: 1.29 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/main-2010.11.26/lib/sh/RCS/_29r_sh.m4.sed-src,v $
+#      $Log: _29r_sh.m4.sed-src,v $
+#      Revision 1.29  2012/02/04 14:19:13  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.28  2011/05/22 11:40:52  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.27  2011/05/21 13:05:38  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.26  2011/05/21 12:18:04  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.17  2010/10/23 23:44:15  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.16  2010/10/23 12:46:34  rodmant
+#      *** empty log message ***
+#
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 20XX _Tom_Rodman_email
+# --------------------------------------------------------------------
+
+# == Software License ==
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+_29R_DIRDEF
+
+#--
+
+help()
+{
+cat <<__HELP_EOF
+
+NAME: ${ourname}
+  one-line description here
+
+SYNOPSIS:
+  syntax; parameters
+
+DESCRIPTION
+  optional, additional detail
+
+OPTIONS
+  explanation of switches
+
+EXAMPLES
+  Ex
+    $ourname [your example here ...]
+
+FILES
+  external file dependencies
+
+ENVIRONMENT
+  external env var dependencies
+
+__HELP_EOF
+
+}
+
+_29R_BASHCOMN
+
+case ${1:-} in
+  --help)
+    shift
+    help "$@"
+    exit
+  ;;
+esac
+
+# ==================================================
+# Process optional parameters.
+# ==================================================
+
+opt_true=1 OPTIND=1
+  # OPTIND=1 only needed for 2nd and subsequent getopt invocations
+  # since shell's start up sets it to 1
+
+while getopts :fr:m: opt_char
+do
+   # Check for errors.
+   # echo "opt_char:[$opt_char] OPTARG:[${OPTARG:-}] OPTIND:[$OPTIND]"
+   #  $OPTIND is index of next arg to be processed (Ex: 1 == 1st arg)
+   case $opt_char in
+     \?) >&2 echo $ourname: unsupported option \(-$OPTARG\)
+         # echo;help
+         exit 3;
+     ;;
+     :) >&2 echo $ourname: missing argument for option \(-$OPTARG\)
+         # Unfortunately this only works if the switch is last arg 
+         # on command line.
+         # echo;help
+         exit 3;
+     ;;
+   esac
+
+   case ${OPTARG:-} in
+     -*)
+       echo $ourname: [$OPTARG] not supported as arg to [-$opt_char]
+       echo \ \ since it begins with -.
+       # echo;help
+       exit 3
+     ;;
+   esac
+
+   # save info in an "OPT_*" env var.
+   eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\""
+done
+
+shift $(( $OPTIND -1 ))
+unset opt_true opt_char
+
+_email_on_unexpected_exit=${_email_on_unexpected_exit:-yes}
+_email_if_dying_on_trapped_sig=${_email_if_dying_on_trapped_sig:-no}
+# _email_if_errlog_exists=yes # for Example "errlog foo" => e-mail
+
+# =========================================================
+# log creation and purging
+# =========================================================
+#log=$(mk_log_rotating -p 60 -d 1)
+  # rotation: 60 periods of 1 day; log name prefix: {0..59}
+#log=$(mk_log_expire_named -e 30)
+  # logname contains a time to live string; -e 30 => expire after 30 days
+
+# --------------------------------------------------------------------
+#
+#   read rcfile ( for env var defs );
+#   local rcfile for local setting, else look for site setting
+#
+#   to see what dirs $_29eloc and $_29team are for:
+#     awk '/## shared script rc files/, /^#-/' $_m/etc/dirdefs
+#
+# --------------------------------------------------------------------
+for dir in $_29eloc $_29team
+do
+  rcfile=$dir/${ourname}rc
+    # env vars impacted by rcfile:
+    #   imp!! LIST_VARS_CHANGED_HERE
+  if test -s "$rcfile"
+  then
+    source "$rcfile"
+    break #prefer local file
+  fi
+done
+unset rcfile dir
+#--
+
+# ####################################################################
+# Main procedure.
+#   script start
+# ####################################################################
+
+# main
+{
+set -eu
+jardir=$1
+if [[ $OSTYPE = cygwin ]];then
+  jardir="$(cygpath -au "$jardir")"
+fi
+
+cd "$jardir"
+
+jardir_bn=$(basename "$jardir")
+
+alljars_zipfile=~/tmp/$jardir_bn.$ourname.zip
+
+(
+set -x
+: PWD: $PWD
+find . -type f -iregex ".*\.\(zip\|jar\|war\|ear\)$" |
+zip -q - -@ > $alljars_zipfile
+)
+
+ls -logh $alljars_zipfile
+
+# ==================================================
+# main done.
+# ==================================================
+: dropping through to main end #set -x makes this echo
+exit 0
+
+#main end
+}
+
+# Processing should never reach this line.
+die "EOF scripting error, script should end w/an exit statement"
+
+### End of File ###

@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+set -ue
+
+# ====================================================================== 
+# SYNOPSIS: Mirror DEST_DIR from SRC_DIR, but only the top level files.
+# --------------------------------------------------------------------
+# _COMMAND_SHORTNAME([<{ }>])
+# --------------------------------------------------------------------
+# USAGE: ourname [-y] SRC_DIR  DEST_DIR
+# --------------------------------------------------------------------
+# OPTIONS:
+# -y            Really do the copy.  Default is a dry run.
+# --------------------------------------------------------------------
+# DESIGN: Decided against a single rsync command, since the delete option
+# for rsync requires recursion.  Maybe a single rsync command with 
+# delete enabled is possible, but I'm defering that, and using 'find ... -delete'
+# and 'cp' instead.
+# ---------------------------------------------------------------------- 
+# EXAMPLES:
+# --------------------------------------------------------------------
+# EXIT CODES: 0 if all OK.
+# --------------------------------------------------------------------
+# TEST CASES:
+#   true;h=~/tmp;mkdir -pv ~/tmp/{d1,d2} && rm -f $h/d1/* && date |tee $h/d1/{z,x,c,v}.foo && chmod +x $h/d1/{z,x}.foo && date |tee $h/d2/{a,s,d,f}.txt && cp_dir_files_depth_one -y  $h/d1 $h/d2 ; echo retval: $?  ####
+# 
+# 'set -e' tests:
+#   Uncomment a single 'false' statement, and verify that entire script
+#   aborts. Do this for all 'false' statements.
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2015 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+ourname=${0##*/}
+#ourdir=${0%/$ourname}
+  # may be useful dir for "rc" config files
+#Ourname=${0}
+
+# ==================================================
+# Process optional parameters.
+# ==================================================
+
+OPTIND=1
+  # OPTIND=1 only needed for 2nd and subsequent getopt invocations
+  # since shell's start up sets it to 1
+
+#     leading : => 'getopts silent error reporting'
+OPT_y=
+while getopts :y opt_char
+do
+   # Uncomment echo below to debug:
+   # echo "opt_char:[$opt_char] OPTARG:[${OPTARG:-}] OPTIND:[$OPTIND]"
+   case $opt_char in
+     \?) echo $ourname: unsupported option \(-$OPTARG\) >&2
+         [[ -n ${FUNCNAME:-} ]] && return 1 || exit 3
+     ;;
+     :)  echo $ourname: missing argument for option \(-$OPTARG\) >&2
+         # Only works if the switch is last arg  on command line.
+         [[ -n ${FUNCNAME:-} ]] && return 1 || exit 3
+     ;;
+   esac
+
+   case ${OPTARG:-} in
+     -*)
+       {
+       echo $ourname: [$OPTARG] not supported as arg to [-$opt_char]
+       echo \ \ since it begins with -.
+       } >&2
+       [[ -n ${FUNCNAME:-} ]] && return 1 || exit 3
+     ;;
+   esac
+
+   # save info in an "OPT_*" env var.
+   eval OPT_${opt_char}="\"\${OPTARG:-TRUE}\""
+done
+
+# $OPTIND is index of next arg to be processed (1 == 1st arg)
+shift $(( $OPTIND -1 ))
+unset opt_char
+
+##
+#  more arg checking
+src_dir=$1 dest_dir=$2
+die=
+
+if [[ ! -d $1 ]];then
+    echo $ourname: [$1] is not a  directory >&2
+    die=1
+fi
+
+if [[ ! -d $2 ]];then
+    echo $ourname: [$2] is not a  directory >&2
+    exit 1
+fi
+
+src_dir=$(readlink -f "$1")
+
+[[ -z $die ]] || exit 1
+
+_pathnameAsFilename()
+{
+  : Returns pathname as a filename with slashes replaced by ",,".
+  : Converts pathname to a basename. :pathname2basename:pathname2filename
+
+  (( $# > 0 )) || { echo USAGE: $FUNCNAME PATHNAME... >&2; return 1; }
+  local f
+  for f ;do
+    local pn="$(readlink -f "$f")"
+    pn="${pn//\//,,}"
+    pn="${pn// /_}"
+    echo "$pn"
+  done
+}
+
+if [[ -n $OPT_y ]];then
+    DEBUG=
+else
+    DEBUG=:
+fi
+
+# #################################################################### 
+# Main procedure.
+#   script start
+# #################################################################### 
+
+# main
+{
+
+cd /tmp  # safe working dir
+
+echo
+echo "### $ourname started ..."
+
+# ---------------------------------------------------------------------- 
+# backup destdir
+# ---------------------------------------------------------------------- 
+cd "$dest_dir" 
+
+# false # Aborts entire script as wanted.
+# dest_dir_as_bn=$(_pathnameAsFilename .;false)  # Aborts entire script as wanted.
+dest_dir_as_bn=$(_pathnameAsFilename .)
+
+backup=/tmp/$ourname.backupdir$dest_dir_as_bn.tar.gz
+
+(
+    set -x
+    : "backing up dest dir: [$dest_dir]"
+    cd "$dest_dir" 
+    $DEBUG find . -maxdepth 1 \( -type f -o -type l \) |$DEBUG tar -zcf $backup -T - 
+    $DEBUG ls -log $backup
+    #false  # Aborts entire script as wanted.
+) || exit $?
+echo
+
+# ---------------------------------------------------------------------- 
+# delete all file in dest
+# ---------------------------------------------------------------------- 
+(
+    set -xe
+    : "delete all files at top level of dest dir [$dest_dir]"
+    #false  # Aborts entire script as wanted.
+    cd "$dest_dir" 
+    $DEBUG find . -maxdepth 1 \( -type f -o -type l \) -delete
+)
+[[ $? == 0 ]] || exit $?
+
+is_empty=$(find "$dest_dir" -maxdepth 0 -empty)
+echo
+
+# ====================================================================== 
+# copy top level files
+# ====================================================================== 
+
+if [[ -n $is_empty ]];then
+     # rsync help (relates to use of rsync below)
+           # -E          preserve executability
+           # -t          preserve modification times
+           # -l          copy symlinks as symlinks
+           # -d          transfer directories without recursing
+
+    (   set -x
+        : copy top level files from "[$src_dir]".
+        #false # Aborts entire script as wanted.
+        $DEBUG rsync  -E -t -l -d "$src_dir/" "$dest_dir"
+            : Preserve timestamps and execute, but not preserving all permissions in copy.
+    )
+    [[ $? == 0 ]] || exit $?
+
+else
+    echo "$ourname: ERROR: [$dest_dir] not empty"
+    (set -x; ls -lA "$dest_dir")
+    exit 1
+fi
+echo
+(set -x; ls -lA "$dest_dir")
+echo
+echo "\$src_dir:  [$src_dir]"
+echo "\$dest_dir: [$dest_dir]"
+echo
+echo -e "## $ourname: DONE!\n"
+
+exit 0
+# ==================================================
+# main done.
+# ==================================================
+: dropping through to main end #set -x makes this echo
+exit 0
+
+#main end
+}
+
+# Processing should never reach this line.
+echo "EOF scripting error, script should end w/an exit statement" >&2
+exit 3
+
+### End of File ###

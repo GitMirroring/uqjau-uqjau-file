@@ -1,0 +1,156 @@
+#!/bin/bash
+
+<<\____eohd
+SYNOPSIS
+
+DESCRIPTION
+
+    Reads settings from ./rsyncdirs_norecurse/dirlist/ : gets user_at_hub_host, rem_dir_hint , and a file basename
+    "*.subdirs", to drive invocation of another script:
+
+      rsync_norecurse_remotedirlist -p "$user_at_hub_host:$rem_dir_pathname/" -l $dirs2sync_tmpf -d ../
+
+NOTES
+    [[ $(dirname $PWD) == rsyncdirs_norecurse ]]
+    On the spoke host ./rsyncdirs_norecurse/dirlist/ has config info which is
+    de-referenced by looking at the hub host ./rsyncdirs_norecurse/lib/.
+
+    This is called in a makefile recipe.
+        
+
+____eohd
+
+# Last Built: _m4_date
+
+# ====================================================================
+# Copyright (c) 2017 _Tom_Rodman_email
+# --------------------------------------------------------------------
+
+# == Software License ==
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+set -eu
+ourname=${0##*/}
+ourdir_bn=${PWD##*/}
+    # IMP: By convention this must be 'rsyncdirs_norecurse'.
+    # Both spoke and hub need this dir.
+
+[[ $ourdir_bn == rsyncdirs_norecurse ]] || {
+    echo "$ourname:ERROR:$PWD must end w/subdir [rsyncdirs_norecurse]" >&2
+    exit 1
+}
+
+get_remote_team_dir () {
+    echo 'echo $_t'|ssh $user_at_hub_host  bash_login_breakpoint=_t-set bash -l
+}
+
+get_remotesrcdir() {
+    (
+        set -u
+        user_at_hub_host=$1
+        rem_dir_hint=$2
+
+        if [[ $rem_dir_hint == _29team ]];then
+            get_remote_team_dir
+                # Literal pathname is echoed.
+            return 0
+        else
+            echo $FUNCNAME:Pls update code to handle rem_dir_hint: [$rem_dir_hint]. >&2
+            return 1
+        fi
+    )
+}
+
+# ====================================================================== 
+# main
+# ====================================================================== 
+
+dirs2sync_tmpf=$(mktemp ~/tmp/$ourname.dirs2sync.XXXX)
+
+oIFS=$IFS
+
+for dir in $( 
+    find dirlist -type f -name "*.subdirs" 
+        # ex:
+        #       dirlist/rodmant@zq3q.org/_29team/bar.subdirs
+);do
+
+    IFS=/
+    set -- $dir
+
+    user_at_hub_host=$2
+    rem_dir_hint=$3
+        # Hint string used by get_remotesrcdir().
+
+    subdirs_list=$4
+    # echo $2 .. $3 .. $4
+
+    IFS=$oIFS
+
+    rem_dir_pathname=$( get_remotesrcdir $user_at_hub_host $rem_dir_hint )
+
+    dirs2sync=$( ssh $user_at_hub_host cat $rem_dir_pathname/$ourdir_bn/lib/$subdirs_list )
+
+    # echo rem_dir_pathname $rem_dir_pathname
+    # echo dirs2sync $dirs2sync
+    # echo
+
+    echo "$dirs2sync" > $dirs2sync_tmpf
+
+    # ====================================================================== 
+    # main job:
+    # ====================================================================== 
+
+    rsync_norecurse_remotedirlist -p "$user_at_hub_host:$rem_dir_pathname/" -l $dirs2sync_tmpf -d ../
+
+    <<\____eohd
+
+    rsync_norecurse_remotedirlist help:
+
+        REQUIRED
+            -d DESTDIR_ONCURRENTHOST
+            -p REMHOST_ABSPATHOFFSET_PREFIX
+            -l SRCDIRPATHLIST__RELATIVE
+
+        OPTIONS
+            -t                  --dry-run passed to rsync
+
+            -R                  --delete passed to rsync
+
+____eohd
+
+done
+
+rm -f $dirs2sync_tmpf
+
+exit 0
+
+# chk_exactlyonedirlist_perremotehost() {
+#     founddups=$( 
+#         find  dirlist  -type f -name "*.subdirs" |perl -pe 's~[^/]+\.subdirs~~;'|sort|uniq -c|egrep -v '^ *1 ' 
+#         pstg=${PIPESTATUS[*]}
+#         ((${pstg// } == 0)) || { echo "$ourname:ERROR:PIPESTATUS: $pstg" >&2; exit 1; }
+#     )
+# 
+#     if [[ -n $founddups ]];then
+#         echo $FUNCNAME:ERROR:
+#         echo "$founddups"
+#         return 1
+#     fi >&2
+# }
+# 
+# chk_exactlyonedirlist_perremotehost

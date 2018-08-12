@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+
+# -------------------------------------------------------------------
+# Synopsis: list an example of all possible dir pathname types.  Use
+# this to test these tools or functions like:
+#   _basename
+#   _dirname
+#   path-ab
+# --------------------------------------------------------------------
+#  year created: 2009
+# years updated:
+# --------------------------------------------------------------------
+# Usage:
+# --------------------------------------------------------------------
+
+_29R_DIRDEF
+
+# --
+# main
+
+$_29c/comments_strip_ <<_EOHD_
+  #relative
+  .
+  ./
+
+  ..
+  ../
+  ./..
+  ./../
+
+  a
+  a/
+  ./a
+  ./a/
+
+  a/b
+  a/b/
+  ./a/b/
+  ./a/b
+
+  #absolute pathes
+  /
+
+  /.
+  /./
+
+  /a/b
+  /a/b/
+
+  /a/b/.
+  /a/b/./
+
+  /a/b/..
+  /a/b/../
+
+_EOHD_

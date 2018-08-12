@@ -1,0 +1,103 @@
+#! /usr/bin/perl 
+# --------------------------------------------------------------------
+# Synopsis: filter typically driven by 'find'.  Prints "'ls -l' like" output on each
+#   file and prepends a sortable (base 36) seconds (mtime) timestamp.
+# --------------------------------------------------------------------
+# Options:
+#   -a          atime
+#   -c          ctime
+# --------------------------------------------------------------------
+# Rating: tone: tool used: often stable: y TBDs: y notable: y
+# --------------------------------------------------------------------
+# TBD: make safe for:
+  # use warnings;
+  # use strict;
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2009/10/21 13:13:32 $   (GMT)
+# $Revision: 1.8 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/file/shar/bin/RCS/ls_tsid_filter,v $
+#      $Log: ls_tsid_filter,v $
+#      Revision 1.8  2009/10/21 13:13:32  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.7  2009/08/22 21:43:30  rodmant
+#      *** empty log message ***
+#
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) Aug 2009, 2013 Tom Rodman <Rodman.T.S@gmail.com>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+# 
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+# 
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+use Getopt::Std;
+our($opt_a,$opt_c);
+getopts('ac');
+
+our $timestamp_type = $opt_a ? "atime"
+                    : $opt_c ? "ctime"
+                    :          "mtime";
+
+use Cwd 'realpath';
+
+require "$_29lib/file_ls.perl.inc";
+# tsid.pl has 'use strict' !
+
+our $ourname;
+($ourname  = $0) =~ s:.*/::g;
+
+BEGIN{
+# --------------------------------------------------------------------
+# define directory definitions for our world, in several env vars
+# --------------------------------------------------------------------
+  $startdir= realpath;
+
+  $0 =~ m{^(.*)/} and $dirname=$1;
+  chdir "$dirname/../.." || die;
+    #cd to parent dir of parent dir of parent dir of $0
+    #we die if $0 has no "/"; that's OK
+
+  $_29r= realpath;
+
+  chdir "$startdir" || die;
+
+  ($_29rev = $dirname ) =~ s~^.*/~~;
+    # basename of $dirname
+
+  require "$_29r/package/$_29rev/main/etc/dirdefs.perl";
+    #not security risk if $0 is in correct commands dir
+
+  undef $startdir;
+  undef $dirname;
+
+}
+
+our ($dev,$ino,$mode,$nlink,$uid,$gid,$rdev,$sizemm,$atime,$mtime,$ctime,$blksize,$blocks);
+
+## main
+while(<>)
+{
+  chomp;
+  if (($dev,$ino,$mode,$nlink,$uid,$gid) = lstat($_)) {
+    ls({timestamp_type => "$timestamp_type"});
+  }else {
+    print STDERR "$ourname:WARNING: $_ [$!]";
+  }
+}

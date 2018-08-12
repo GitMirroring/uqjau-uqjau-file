@@ -1,0 +1,35 @@
+#!/bin/bash
+# SYNOPSIS: Echo disk free percentage as integer for a single mointpoint.
+# USAGE: ourname MOUNTPOINT
+
+set -ue
+
+ourname=${0##*/}
+
+# Handy example data
+# $ ssh $db1 df /data
+# Filesystem           1K-blocks      Used Available Use% Mounted on
+# /dev/sdd1            1032117684 731991020 247698140  75% /data
+
+dir=$1
+
+if ! mountpoint -q "$dir";then
+    echo "$ourname:ERROR: [$dir] not a mountpoint." >&2
+    exit 1
+fi
+
+command df "$dir" |
+perl -ne '
+    if (m{(\d+)% '"$dir"'$}) {
+        print "$1\n";
+        $ok++;
+    }
+    END { $? = $ok == 1 ? 0 : 1; }
+'
+if (( ${PIPESTATUS[0]} + ${PIPESTATUS[1]} == 0 ))
+then
+    exit 0
+else
+    echo $ourname:ERROR: Unable to get disk free percentage. >&2
+    exit 1
+fi

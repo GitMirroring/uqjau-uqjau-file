@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+set -ue
+
+# --------------------------------------------------------------------
+# Synopsis: Cautious chatty non recursive deletes of most files in
+#   subdirs you specify.
+# --------------------------------------------------------------------
+# Usage: $ourname [-g] SUBDIRBASENAME1 [SUBDIRBASENAME2 ...]
+# --------------------------------------------------------------------
+# Options: 
+#   -g            enables the deletes. Defaults to dry run.
+#   -s            sleep sec  (default is 5 sec, suggest: .2)
+#
+# Why:
+#   Useful on slow network drive where you want each delete announced.
+#   ex: uninstall of cygwin on network drive, purging bin, lib, sbin...
+#
+# --------------------------------------------------------------------
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2013/01/20 03:11:55 $   (GMT)
+# $Revision: 1.5 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/bin/RCS/_purgedir_slow_simple._m4,v $
+#      $Log: _purgedir_slow_simple._m4,v $
+#      Revision 1.5  2013/01/20 03:11:55  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.4  2013/01/20 02:37:47  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.1  2013/01/20 01:43:26  rodmant
+#      Initial revision
+#
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2012 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# == Software License ==
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+# *****************************************************************
+# define env var dir-defs for our "uqjau tools"
+# *****************************************************************
+cd ${0%/*}/../../
+# $(dirname $0)
+  # cd 2 dirs up from ( ${0%/*} == $(dirname $0) )
+  # if  $0 has no "/"; 'source' below fails/we abort, that's OK (we do not support . in path)
+_29r=$PWD
+cd "$OLDPWD"
+
+cd ${0%/*}
+   # dirname of $0
+_29rev=${PWD##*/}
+   # Basename of dir below 'commands', 'scommands' or 'lib'; it contains the soft link
+   # to this script.
+cd "$OLDPWD"
+
+if ! test -f $_29r/package/$_29rev/main/etc/dirdefs; then
+  # create default dirdefs 
+  source $_29r/package/$_29rev/main/slib/seed_dirdefs.shinc
+else
+  source $_29r/package/$_29rev/main/etc/dirdefs
+    # not security risk if $0 is in correct commands dir
+    # dirdefs appends $_29rev suffix to some defs
+fi
+
+#--
+
+source $_29lib/bash_common.shinc
+  # for summary of what is provided run this:
+  #   sed -n '2,/-end-of-help/p' $_lib/bash_common.shinc|less
+
+# ==================================================
+# Process optional parameters.
+# ==================================================
+
+opt_true=1 OPTIND=1
+  # OPTIND=1 only needed for 2nd and subsequent getopt invocations
+  # since shell's start up sets it to 1
+
+unset GO
+while getopts :gs: opt_char
+do
+   # Check for errors.
+   # echo "opt_char:[$opt_char] OPTARG:[${OPTARG:-}] OPTIND:[$OPTIND]"
+   #  $OPTIND is index of next arg to be processed (Ex: 1 == 1st arg)
+   case $opt_char in
+     \?) >&2 echo $ourname: unsupported option \(-$OPTARG\)
+         # echo;help
+         exit 3;
+     ;;
+     :) >&2 echo $ourname: missing argument for option \(-$OPTARG\)
+         # Unfortunately this only works if the switch is last arg 
+         # on command line.
+         # echo;help
+         exit 3;
+     ;;
+   esac
+
+   case ${OPTARG:-} in
+     -*)
+       echo $ourname: [$OPTARG] not supported as arg to [-$opt_char]
+       echo \ \ since it begins with -.
+       # echo;help
+       exit 3
+     ;;
+   esac
+
+   # save info in an "OPT_*" env var.
+   eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\""
+done
+
+shift $(( $OPTIND -1 ))
+unset opt_true opt_char
+
+if [[ -n ${OPT_g:-} ]] ; then
+  GO=""
+    # defining GO as empty value enables deletes!
+
+  read -p "$ourname: deletes will start after you tap enter > " foo
+  ( set -x; sleep 5 )
+fi
+
+_email_on_unexpected_exit=${_email_on_unexpected_exit:-yes}
+_email_if_dying_on_trapped_sig=${_email_if_dying_on_trapped_sig:-no}
+# _email_if_errlog_exists=yes # for Example "errlog foo" => e-mail
+
+# =========================================================
+# log creation and purging
+# =========================================================
+#log=$(mk_log_rotating -p 60 -d 1)
+  # rotation: 60 periods of 1 day; log name prefix: {0..59}
+#log=$(mk_log_expire_named -e 30)
+  # logname contains a time to live string; -e 30 => expire after 30 days
+
+
+# ####################################################################
+# Main procedure.
+#   script start
+# ####################################################################
+
+# main
+
+if [[ -n ${OPT_s:-} ]];then
+  sleep $OPT_s
+    # aborts here if sleep arg is invalid
+fi
+
+for d in "$@"
+do
+  d=${d%/}
+    # allow, but trim off trailing /
+
+  case "$d" in
+    */*|..*|./*|.)
+      # TBD - is above safe and complete?
+      echo ERROR id 1: [$d] only simple subdir names allowed >&2
+      continue
+    ;;
+    [,a-zA-Z0-9]*)
+      # allow only  simple subdirs of depth 1
+
+      if test -d "$d"
+      then #{
+
+        (
+        cd $d
+        count=0
+        for c in    \
+          a b c d e f g h i j k l m n o p q r s t u v w x y z \
+          A B C D E F G H I J K L M n O P Q R S T U V W X Y Z \
+          0 1 2 3 4 5 6 7 8 9 \
+          _ , \
+          # end of first letter candidates /not exhaustive/
+        do
+          shopt -s nullglob
+          for f in ${c}* ; do
+            [[ -d $f ]] && continue || :
+
+            echo "CWD: $PWD    file: $f"
+
+            let count++ || :
+            if [[ $count -lt 4 ]] ;then
+              ( set -x; sleep 4 )
+            fi
+
+            ( set -x; sleep ${OPT_s:-5}; ${GO-:} rm -f $f )
+          done
+          shopt -u nullglob
+        done
+        )
+     else
+       echo $ourname:ERROR: [$d] not a dir >&2
+     fi
+   ;;
+   esac
+done
+
+# ==================================================
+# main done.
+# ==================================================
+exit 0
+
+#main end

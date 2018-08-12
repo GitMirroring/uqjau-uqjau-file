@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+
+# --------------------------------------------------------------------
+# Synopsis: find RCS history files and dirs, also any other items
+#   in RCS dirs.
+# --------------------------------------------------------------------
+# Usage: $ourname dir1 [dir2]...
+# --------------------------------------------------------------------
+# Rating: tone: deprecated tool used: rarely provincial: y stable: y comments: instead use _find_rcs-files
+# --------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------
+# $Source: /usr/local/7Rq/package/cur/file/shar/bin/RCS/_rcsfind,v $
+# $Date: 2011/05/22 01:41:20 $    $Revision: 1.10 $
+# ----------------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2010,2011 _Tom_Rodman_email
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# related (or obsoleted by?): _find_rcs-files
+
+show_rcs_histfiles_and_dirs() {
+  # filter, expecting find output as STDIN
+
+  perl -ne '
+    # show even empty RCS dirs, I use these to save away
+    #  log directories:
+    if ( m{(^\s*|/)RCS$} ) { print "$_"; next; } 
+
+    if ( ($prefix,undef,$basename) = m{^((.*)/|\s*)RCS/([^/]+),v$}) {
+
+      #print "prefix: $dirname\n";
+      #print "basename: $basename\n";
+
+      print "$_"; 
+        # RCS ",v" or history file
+
+      $src_file = "${prefix}$basename";
+
+      #print "debug: $src_file\n";
+
+      print "$src_file\n" if -e "$src_file";
+
+      next;
+    }
+
+    # show any/all pathnames (non-recurvively) in an RCS dir:
+    print if ( m{^((.*)/|\s*)RCS/[^/]+$} ) ;
+  '
+}
+export -f show_rcs_histfiles_and_dirs
+
+if [[ $# = 0 ]];then
+  set .
+fi
+
+## main
+
+find "$@" -xdev -print| show_rcs_histfiles_and_dirs |sort -u
+  exit $[ 1 * ${PIPESTATUS[0]} + 2 * ${PIPESTATUS[1]} ]

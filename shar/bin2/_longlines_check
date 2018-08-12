@@ -1,0 +1,82 @@
+#!/usr/bin/env perl
+
+# --------------------------------------------------------------------
+# Synopsis: list: average length; line numbers and content for some 
+# of the longest lines in STDIN
+# --------------------------------------------------------------------
+# Usage: $ourname < FILENAME
+# --------------------------------------------------------------------
+# Rating: tone: tool used: rarely stable: y TBDs: y 
+# --------------------------------------------------------------------
+# TBD add switches. Ex: to chg def of long line length, to chg # of long lines shown
+
+# ====================================================================
+# Copyright (c) 2013 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2012/02/04 14:19:13 $   (GMT)
+# $Revision: 1.29 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/main-2010.11.26/lib/sh/RCS/_29r_sh.m4.sed-src,v $
+#      $Log: _29r_sh.m4.sed-src,v $
+# ====================================================================
+
+use warnings;
+use strict;
+
+our @long_line;
+
+my $i;
+my $total_lines;
+my $total_length;
+while (<>)
+{
+  my $line = $_;
+  chomp $line;
+  $total_lines++;
+  
+  my $length = length($_);
+  $total_length += $length;
+  
+  
+  if ($length > 140)
+  {
+    $long_line[$i++] = { lineno => $., length => $length, content => $line };
+  }
+}
+
+END
+{
+  printf "total lines: %d\n",$total_lines;
+  printf "average length: %9.3f\n",$total_length/$total_lines;
+
+  my $j;
+
+  printf "\n%10s: %6s\n","lineno","length";
+  foreach my $i ( sort { $b->{length} <=> $a->{length} } @long_line )
+  {
+    printf "%10d: %6d\n",$i->{lineno},$i->{length};
+    last if ($j++ > 15);
+  }
+  
+}

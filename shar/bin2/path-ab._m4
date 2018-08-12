@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+set -ue
+
+# --------------------------------------------------------------------
+# Synopsis: print absolute pathname for pathnames
+# -------------------------------------------------------------------- 
+# Options:
+#   -h          prepend hostname
+# --------------------------------------------------------------------
+# Usage: $ourname PATHNAME [PATHNAME..]
+# --------------------------------------------------------------------
+# Dependents: $ourname is called by '_pn'
+# --------------------------------------------------------------------
+# Rating: tone: tool used: daily stable: y TBDs: n notable: y
+# --------------------------------------------------------------------
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2011/09/10 00:58:06 $   (GMT)
+# $Revision: 1.12 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/bin2/RCS/path-ab._m4,v $
+#      $Log: path-ab._m4,v $
+#      Revision 1.12  2011/09/10 00:58:06  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.5  2010/06/12 16:52:22  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.4  2010/06/10 23:25:08  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.1  2009/07/18 23:55:48  rodmant
+#      Initial revision
+#
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2009-2012 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# == Software License ==
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+_29R_DIRDEF
+
+#--
+
+source $_29lib/basename.shinc
+
+ourname=${0##*[\\/]}
+
+# -------------------------------------------------------------------- 
+# check command line syntax
+# -------------------------------------------------------------------- 
+
+if [[ ${1:-} = -h ]];then
+  shift
+  hostnameprefix=$(hostnameshort)
+else
+  hostnameprefix=""
+fi
+
+case $#${1:-} in
+  0)
+    set - .  
+    # so $1 is CWD
+  ;;
+esac
+
+# ******************************************************************** 
+# main
+# ******************************************************************** 
+
+for f in "$@" 
+do
+
+  if [[ -d "$f" ]]; then
+    ## is dir:
+    (
+    cd "$f"
+    echo ${hostnameprefix:+${hostnameprefix}:}$PWD
+    )
+
+  elif [[ -f "$f" ]]; then
+    ## NOT a directory:
+    ## a file
+    basename=$(_basename "$f")
+    dirname=$(_dirname "$f")
+
+    (
+    cd "$dirname"
+    echo ${hostnameprefix:+${hostnameprefix}:}$PWD/$basename
+    )
+
+  else
+    {
+    echo "$ourname: [$f] is not a file or dir, as this 'ls' shows:"
+    (set -x;ls -ld "$f")
+    } >&2
+    _fail=1
+  fi
+
+done
+
+[[ ${_fail:-} = 1 ]] && exit 1 || exit 0

@@ -1,0 +1,247 @@
+#!/bin/bash
+set -ue
+
+ourname=${0##*/}
+
+help() {
+    sed -n " 2,\$ {s/\$ourname/${0##*/}/g; s/^    //; p;}" <<\____eohd
+
+    SYNOPSIS
+
+        $ourname [-w] [just_show_downloads_dir]
+
+    DESCRIPTION
+
+        Starts background process in a 'setsid' new session that
+        reads a fifo for URLs to download.  Writing a URL to the fifo
+        results in a wget download of that URL to fifo dir.
+
+    ENV VARS
+
+        fifodir.  Default value: ~/tmp/$ourname.  You may change this in
+        ~/.$ournamerc
+
+    FILES
+
+        $fifodir/log/       == logdir
+        $fifodir/URLs-2get  == fifo
+        $fifodir/downloads/ == downloads dir
+        ~/.${ourname}rc
+
+
+    OPTIONS
+
+        -w
+            Echo FIFO file pathname to STDOUT.  Nothing else done;
+            no bg process started.
+
+        -r RATE
+            Throttle download to RATE/sec.
+
+        -N
+            Run at full network speed, do not throttle.
+
+
+    UPDATED: _m4_date
+____eohd
+}
+
+# ====================================================================
+# Copyright (c) 2010-2017 Tom Rodman <Rodman.T.S@gmail.com>
+#
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>
+# ====================================================================
+
+case ${1:-} in
+  --help)
+    shift
+    help "$@"
+    exit
+  ;;
+esac
+
+set -x
+rcfile=~/.${ourname}rc
+[[ ! -s $rcfile ]] || source $rcfile
+
+    <<\____eohd
+
+    Example $rcfile lines
+        fifodir=/x/ntmp/_wgq
+        set -- -N     "$@"
+        set -- -r 35k "$@"
+
+____eohd
+
+# $fifodir/log/      == logdir
+# $fifodir/URLs-2get == fifo file
+# $fifodir/downloads == downloads dir
+
+fifodir=${fifodir:-~/tmp/$ourname}
+logdir=$fifodir/log
+dl_dir=$fifodir/downloads
+set +x
+
+mkdir -p $logdir $dl_dir
+
+fifo=$fifodir/URLs-2get
+
+# ==================================================
+# Process optional parameters.
+# ==================================================
+
+OPTIND=1
+    # OPTIND=1 only needed for 2nd and subsequent getopt invocations
+    # since shell's start up sets it to 1
+
+OPT_N= OPT_w= OPT_r=
+#     leading : => 'getopts silent error reporting'
+while getopts :wNr: opt_char
+do
+    # Uncomment echo below to debug:
+    # echo "opt_char:[$opt_char] OPTARG:[${OPTARG:-}] OPTIND:[$OPTIND]"
+    case $opt_char in
+        \?)
+            echo $ourname: unsupported option \(-$OPTARG\) >&2
+            [[ -n ${FUNCNAME:-} ]] && return 1 || exit 3
+        ;;
+        :)
+            echo $ourname: missing argument for option \(-$OPTARG\) >&2
+            # Only works if the switch is last arg  on command line.
+            [[ -n ${FUNCNAME:-} ]] && return 1 || exit 3
+        ;;
+    esac
+
+    case ${OPTARG:-} in
+        -*)
+            {
+                echo $ourname: [$OPTARG] not supported as arg to [-$opt_char]
+                echo since it begins with -.
+            } >&2
+            [[ -n ${FUNCNAME:-} ]] && return 1 || exit 3
+        ;;
+    esac
+
+    # Save info in an "OPT_*" env var.
+    eval OPT_${opt_char}="\"\${OPTARG:-TRUE}\""
+done
+
+# $OPTIND is index of next arg to be processed (1 == 1st arg)
+shift $(( $OPTIND -1 ))
+unset opt_char
+###
+
+if [[ -n ${OPT_w:-} ]];then
+    echo $fifo
+    exit 0
+fi
+
+if [[ ${1:-} == just_show_downloads_dir ]];then
+    echo "$dl_dir"
+    exit 0
+fi
+
+if [[ ! -p $fifo ]];then
+    : $fifo not a named pipe, so make it one.
+    rm -f $fifo
+    mkfifo $fifo
+fi
+
+# ======================================================================
+# fork off new PGID which will have 1 as PPID,
+# using _bg which calls setsid, and exit this script in a few seconds.
+# ======================================================================
+
+cd $dl_dir
+export ourname fifodir fifo OPT_N
+sed -e 's~^ *~~'  <<\______eohd | _bg -o $logdir -n ${ourname}.$(date '+%Y_%m-%d') -
+set -xe
+
+#echo ZZZZZ OPT_N is [$OPT_N] >&2
+
+# ######################################################################
+# main loop (forever):
+#   * Slurp URL list until end of input from fifo
+#   * Pass entire URL list above to STDIN of _wfget (-N => background this).
+#   * loop
+# ######################################################################
+
+_get_files() {
+    : Start _wfget background using URL list above.
+    (
+        : Main job is to run _wfget, typically takes minutes.
+        set +e
+        echo "$get_this"|_wfget ${OPT_r:+-r $OPT_r} ${OPT_N:+-N};    retval=$?
+            # -N => fast and do wgets in parallel for "$get_this".
+            # -r 35k => Throttle download to that per sec rate.
+
+        echo "### $(date): _wfget retval: $retval, w/STDIN:"
+        echo "$get_this" |sed -e's~^~  ~'
+        echo
+    )
+}
+
+while :; do
+    let i++ || :
+    : $i =========================================================
+    date
+    : Reading fifo, expecting multi-line list of URLs, will block until input arrives.
+    get_this=$(<$fifo)
+        # will block unless new input arrives
+
+    : $i =========================================================
+    echo "$get_this"|nl
+        : '$get_this' is typically several lines, ie several URLs.
+
+    date
+
+    if [[ -n $OPT_N ]];then
+        _get_files &
+    else
+        _get_files
+    fi
+
+    sleep 3
+    :
+done
+______eohd
+
+exit
+    # Background job will continue until error or is killed.
+    # It keeps going in separate session w/different PGID after we exit.
+
+#  example startup:
+#
+#    # 13:37:58 Sun 151227 2j 4 31577 40/256 w2 /var/home/rodmant
+#    # psi rodmant $ _wgq
+#    + : logging to /home/rodmant/tmp/_wgq/log/_wgq.2015_12-27._bg-log-of-STDIN-script
+#    + : '$made_script_file:' yes
+#    + set +x
+#    + setsid sh -c 'source /home/rodmant/tmp/_bg.id_the_pgid.mk8m;source /tmp/_bg.MR51V/_wgq.2015_12-27._bg-script-from-STDIN; echo "### _bg: retval: [$?] $(date)"'
+#    + sleep 0.5
+#    + ls -log /home/rodmant/tmp/_wgq/log
+#    total 8
+#    lrwxrwxrwx. 1   31 Dec 27 13:38 25694 -> /home/rodmant/tmp/_wgq/log/pgid
+#    -rw-r--r--. 1   11 Dec 27 13:38 pgid
+#    -rw-r--r--. 1 1420 Dec 27 13:38 _wgq.2015_12-27._bg-log-of-STDIN-script
+#    # 13:38:02 Sun 151227 2j 4 31577 42/256 w2 /var/home/rodmant
+#    # psi rodmant $ pgid 25694
+#    + command ps -wwH -o pid,ppid,pgid,cputime,nice,user,tty,state,etime,bsdstart,nlwp,vsize,args -e
+#    + ps -wwH -o pid,ppid,pgid,cputime,nice,user,tty,state,etime,bsdstart,nlwp,vsize,args -e
+#      PID  PPID  PGID     TIME  NI USER     TT       S     ELAPSED  START NLWP    VSZ COMMAND
+#    25694     1 25694 00:00:00   0 rodmant  ?        S       00:19  13:38    1   5348   sh -c source /home/rodmant/tmp/_bg.id_the_pgid.mk8m;source /tmp/_bg.MR51V/_wgq.2015_12-27._bg-script-from-STDIN; echo "### _bg: retval: [$?] $(date)"
+#    25702 25694 25694 00:00:00   0 rodmant  ?        S       00:19  13:38    1   5348     sh -c source /home/rodmant/tmp/_bg.id_the_pgid.mk8m;source /tmp/_bg.MR51V/_wgq.2015_12-27._bg-script-from-STDIN; echo "### _bg: retval: [$?] $(date)"
+#    Above ps output filtered for pgid == 25694.

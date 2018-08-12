@@ -1,0 +1,76 @@
+#!/usr/bin/perl -w -ln
+
+# ==================================================================== 
+# Synopsis: Filter, expecting pathnames starting w/ "./"
+# (typically from 'find' output.  These are converted to dirnames
+# (basenames dropped), these are then uniqued.  Useful w/tar --no-recursion -T
+# on a list of file pathnames - it adds in the matching dir pathnames so
+# dir permissions can be saved by tar.
+# ==================================================================== 
+# Rating: tone: library tool used: yes stable: y 
+# -------------------------------------------------------------------- 
+
+# ----------------------------------------------------------------------------
+# $Source: /usr/local/7Rq/package/cur/file/shar/bin/RCS/pathstems_uniq.filter,v $
+# $Date: 2011/05/21 15:41:43 $    $Revision: 1.6 $
+# ----------------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2009,2010,2011 Tom Rodman <Rodman.T.S@gmail.com>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# is used by: rcsbu
+
+use strict;
+
+our %paths;
+our %dirs;
+
+sub save_stem
+{
+  # walk down $_path from left to right, saving each stem
+  # as a key in global hash: %dirs
+
+  my ($_path) = @_;
+
+  if ( $_path =~ m{^(.+)/} )
+  {
+    my $stem=$1;
+      # regex chops off basename of $_path and the '/' to it's left
+    $dirs{$stem}=1;
+    &save_stem ("$stem"); 
+      # recursion
+  }
+}
+
+## main
+$paths{ "$_" } = 1;
+  # save and uniq paths from STDIN
+
+END 
+{ 
+  my ($p,$d);
+  foreach $p (keys %paths) 
+    { 
+      &save_stem($p);
+    } 
+
+  foreach $d (sort keys %dirs)
+    {
+      print $d if -d "$d";
+        # only print existing dirs
+    }
+}

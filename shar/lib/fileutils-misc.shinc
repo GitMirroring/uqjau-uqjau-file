@@ -1,0 +1,3894 @@
+#!/usr/bin/env bash
+
+# source or run
+
+# --------------------------------------------------------------------
+# Synopsis: bash file related functions for interactive or script use.
+# --------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------
+# $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/lib/RCS/fileutils-misc.shinc._m4,v $
+# $Date: 2012/07/22 11:45:37 $ GMT   $Revision: 1.15 $
+# ----------------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2010-2016 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# == Software License ==
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+if [[ -z ${_29c:-${_c:-}} ]];then
+
+# *****************************************************************
+# define env var dir-defs for our "uqjau tools"
+# *****************************************************************
+
+if [[ -n ${BASH_SOURCE[0]} ]];then
+    # We are being sourced.
+    cd ${BASH_SOURCE[0]%/*}/../../
+else
+    cd ${0%/*}/../../
+        # cd 2 dirs up from ( ${0%/*} == $(dirname $0)
+        # if $0 has no "/"; 'source' below fails/we abort, that's OK (we do not support . in path)
+fi
+
+_29r=$PWD
+cd "$OLDPWD"
+
+if [[ -n ${BASH_SOURCE[0]} ]];then
+    cd ${BASH_SOURCE[0]%/*}
+else
+    cd ${0%/*}
+        # $(dirname $0)
+fi
+
+_29rev=${PWD##*/}
+   # Basename of dir below 'commands', 'scommands' or 'lib'; it contains the soft link
+   # to this script.
+cd "$OLDPWD"
+
+if ! test -f $_29r/package/$_29rev/main/etc/dirdefs; then
+  # create default dirdefs
+  source $_29r/package/$_29rev/main/slib/seed_dirdefs.shinc
+else
+  source $_29r/package/$_29rev/main/etc/dirdefs
+    # not security risk if $0 is in correct commands dir
+    # dirdefs appends $_29rev suffix to some defs
+fi
+
+fi
+
+sf() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+   : Rating: tone: tool used: often stable: y notable: y
+
+    <<\____eohd
+    SYNOPSIS
+        ourname OPTIONS
+        ourname OPTIONS < PATHNAMES-IN-FILE
+
+    DESCRIPTION
+        Sort filesystem pathnames by mtime or size.  Two modes:
+        one using find, the other as pathname filter.
+
+        find files in dirs given, sort by time, default to CWD /team function/
+        $FUNCNAME - , The dash implies pathnames taken from stdin.
+        timestamp options /default is mtime/ : -a == atime, -c == ctime
+
+    OPTIONS
+        -s == sort by size  / default is by timestamp /
+        -R == reverse sort order from the $FUNCNAME default
+
+    RELATED
+        _find_sortedbytime()
+
+____eohd
+
+  local opt_true=1 OPT_s= OPT_R= OPT_a= OPT_c= OPT_V=; OPTIND=1
+  while getopts :sacRV opt_char
+  do
+     # save info in an "OPT_*" env var.
+     test "$opt_char" != \? && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" || false
+  done
+  shift $(( $OPTIND -1 ))
+
+
+  if [[ -n ${OPT_a:-} && -n ${OPT_c:-} ]];then
+    echo $FUNCNAME:ERROR: only one of -a or -c allowed >&2
+    return 1
+  fi
+
+  local OPT_r
+  [[ -n $OPT_R ]] || OPT_r=1
+
+  local SORT
+
+  # toss soon:
+    # [[ -n ${OPT_s:-} ]] &&
+    #   SORT="sort ${OPT_r:+-r} -k3,3n" ||
+    #   SORT="sort ${OPT_r:+-r} -k1,1"
+
+  [[ -n ${OPT_s:-} ]] &&
+    SORT="sort -k3,3${OPT_r:+r}n" ||
+    SORT="sort -k1,1${OPT_r:+r}"
+
+  # done parsing w/all switches except -V
+
+  if [[ -n $OPT_V ]];then
+    # non verbose
+    # call ourself and filter output
+    $FUNCNAME ${OPT_s:+-s} ${OPT_a:+-a} ${OPT_c:+-c} ${OPT_R:+-R} "$@" |
+      perl -ple 's:^.*? (\.?/):$1:';
+    return $(( ${PIPESTATUS[0]} + ${PIPESTATUS[1]} ))
+  fi
+
+  local dirs
+  ( set -u; : ${_29c:-$_c} ) ||
+    { echo $FUNCNAME: fatal error above; return $?; }
+
+  local ls_tsid_filter=${_29c:-$_c}/ls_tsid_filter
+
+  if [[ $# = 0 ]]; then
+    dirs=(.)
+  elif [[ $# = 1 && ${1:-} = - ]]
+  then
+    # STDIN is a list of pathnames
+    nice $ls_tsid_filter ${OPT_a:+-a} ${OPT_c:+-c} |nice $SORT
+    return
+  else
+    dirs=("$@")
+  fi
+
+  nice find "${dirs[@]}" \
+    -not -type d \
+    | nice $ls_tsid_filter ${OPT_a:+-a} ${OPT_c:+-c} |nice $SORT
+    # fairly cpu intense
+
+    # commented out on Sun 12 Aug 2012:
+      # -not -type l
+
+    return
+    : end: 'sf()'
+}
+
+_sortfiles_find_or_filter() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    sf "$@"
+}
+
+_ssh_password_auth() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    : :ssh:force password auth:password authentication:pw auth
+    env -i TERM=$TERM ssh "$@"
+}
+
+_ls_sym_links_sortby_linkname() {
+
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    :  :symbolic link ls sorted by link name
+
+    : SYNOPSIS: Search for sym links below PATHNAME, then sort that list by sym link name.
+    : sym link 'where used'
+
+    nice -n 19 find "${@:-.}" -type l -print0 |nice -n 19 xargs --no-run-if-empty --null ls -logd --time-style='+%Y_%m%d' |
+    nice -n 19 perl -ne '
+        if ( m{
+                (^lrwxrwxrwx\.?\s+\d+\s+\d+\s+\d{4}_\d{4}\s+)
+                (.*?)
+                (\s->\s+)
+                (.*)
+              }x )
+        {
+            print "$1 > $2$3$4\n";
+                # Add in ">" as temp field sep char for sort.
+        }
+        else {
+            chomp;
+            print STDERR "ERROR: [$_]\n";
+            $err++;
+        }
+        END { $? = 1 if ($err); }
+        '|
+    nice -n 19 sort -t\> -k3 -k2,2|
+    nice -n 19 sed 's/ > //'
+    local pstg=${PIPESTATUS[*]}
+    ((${pstg// } == 0)) || { echo "$FUNCNAME:ERROR:PIPESTATUS: $pstg" >&2; return 1; }
+
+    # end: _ls_sym_links_sortby_linkname
+}
+
+_inode_count() {
+
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    : <<\____eohd
+    SYNOPSIS: Args passed to find; default arg is ".". Reports sorted count of entries in each dir, highst count first.
+
+    :inode count:dir count
+    Credit to: http://unix.stackexchange.com/questions/117093/find-where-inodes-are-being-used
+
+    Example output:
+
+      45068 ./home/rodmant/Mail/centos
+      44736 ./home/rodmant/Mail/win32
+      37010 ./home/rodmant/Mail_psi/win32
+      36850 ./home/rodmant/odin-mail-rsync/Mail/win32
+      36234 ./home/rodmant/odin-mail-rsync/Mail/centos
+      31496 ./home/rodmant/Mail_psi/ntperl
+      30533 ./home/rodmant/Mail/inbox
+
+    --snip/below from 'info find' explains -printf '%h\n':
+    3.2.2.1 Name Directives
+    .......................
+
+    --snip
+    '%h'
+         Leading directories of file's name (all but the last element and
+         the slash before it).  If the file's name contains no slashes (for
+         example because it was named on the command line and is in the
+         current working directory), then "%h" expands to ".".  This
+         prevents "%h/%f" expanding to "/foo", which would be surprising and
+         probably not desirable.
+
+____eohd
+
+    nice -n 19 find "${@:-.}" -printf '%h\n'  |nice -n 19 sort |nice -n 19 uniq -c |nice -n 19 sort -rn
+    local pstg=${PIPESTATUS[*]}
+    local nospace_pstg=${pstg// }
+    (( $nospace_pstg == 0 )) ||
+        { echo "ERROR:$FUNCNAME:PIPESTATUS: $pstg"; return 1; }
+
+    # end: _inode_count
+}
+
+_diskfull() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    if [[ ${1:-} == --help ]];then
+
+        sed 's/^            //' <<\____________EOHD
+            USAGE: ourname [DIRECTORY]
+
+            SYNOPSIS: Size-sorted output of: cd DIRECTORY ... du -xSma. "./" is
+            default DIRECTORY.
+
+            DESCRIPTION: Reports on *all* files.
+            Use this to identify large FILES to consider deleting
+            when a filesystem at or in danger of being full.
+
+            Safe to run on /, because of -x switch to du, stays in / fs -- this has been tested.
+
+            Uses du '-S' option.
+            -S == Do not include size of subdirectories.
+            Advantages of -S:
+                * Dirs w/small files only at their top level get low sort rank, top level as in "GNU find's depth 1".
+                * Fewer size sum calculations.
+____________EOHD
+        return
+    fi
+    (
+        set -eu
+        : Subshell with errexit, and nounset flags set.  Env vars set only in subshell.
+        fs="${1:-$PWD}"
+
+        if type -t canPath >/dev/null;then
+            get_absolute_path=canPath
+                : canPath works without readlink.  Solaris did not have readlink.
+        else
+            get_absolute_path="readlink -f"
+        fi
+
+        fs_bn="$(basename "$($get_absolute_path "$fs")")"
+
+        if [[ $fs_bn == / ]] ;then
+            fs_bn=ROOT
+        fi
+        tmpdir=${TMPDIR:-~/tmp}
+        [[ -d $tmpdir ]] || tmpdir=/tmp
+
+        out="$( mktemp $tmpdir/$FUNCNAME.$fs_bn.$(hostnameshort).XXXXX)"
+            du_stderr=$(mktemp $tmpdir/$FUNCNAME.du_stderr.XXXXX)
+        sort_stderr=$(mktemp $tmpdir/$FUNCNAME.sort_stderr.XXXXX)
+
+        cd "$fs"
+        echo $FUNCNAME: Writing report to: $out
+        (
+        set -x
+        : "CWD: $PWD writing to [$out]".
+        # Long stable args: 'du -xSma'.
+        nice -n 19 \
+            du --one-file-system -Sma 2>$du_stderr|nice -n 19 sort -T $tmpdir -k1,1rn 2>$sort_stderr
+
+            : <<\____________du_help
+
+                -S, --separate-dirs   do not include size of subdirectories
+                -m                    like --block-size=1M
+                -a, --all             write counts for all files, not just directories
+____________du_help
+
+        :
+        : Multiple cats so output is delimited by pathnames.
+        cat $du_stderr
+        cat $sort_stderr
+        rm -f $du_stderr $sort_stderr
+        ) > $out 2>&1
+    )
+    return $?
+
+    : end: _diskfull
+}
+
+_diskfull2() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    (
+        set -eu
+
+        ourname=$FUNCNAME
+        help() {
+            sed -e 's/            //' -e "s/ourname/$ourname/g" <<\________eohd
+            USAGE: ourname [DIRECTORY]
+
+            SYNOPSIS: Use 'du -smx' to create size **fairly short**, sorted list of
+            level 1 and level 2 SUBDIRECTORIES of DIRECTORY (./ is default).
+
+            DESCRIPTION: A list of 1st level amd 2nd level subdirs
+            of DIRECTORY are processed by 'du -smx '; output is
+            sorted largest first, by size.  File system mountpoints
+            just below DIRECTORY are ignored.
+
+________eohd
+        }
+
+        if [[ ${1:-} == --help ]];then
+            help
+            return
+        fi
+
+        fs=${1:-.}
+        fs=$(readlink -f "$fs")
+        fs_bn="$(basename "$fs")"
+        if   [[ $fs_bn == / ]] ;then
+            fs_bn=ROOT
+        fi
+
+        tmpdir=${TMPDIR:-~/tmp}
+        [[ -d $tmpdir ]] || tmpdir=/tmp
+
+        find_stderr=$(mktemp $tmpdir/$FUNCNAME.find_stderr.XXXXX)
+        du_stderr=$(  mktemp $tmpdir/$FUNCNAME.du_stderr.XXXXX)
+        sort_stderr=$(mktemp $tmpdir/$FUNCNAME.sort_stderr.XXXXX)
+
+        cd "$fs"
+        out="$(mktemp ~/tmp/$FUNCNAME.$fs_bn.$(hostnameshort).XXXXX)"
+        exec 4>&1
+            (
+                set -eu
+                echo $FUNCNAME: writing to $out >&4
+                set -x
+                : CWD: $PWD
+
+                # du has new -d switch, so uncomment and patch in next line in ~2016
+                    # du -mx -d 2|sort -T $tmpdir -k1,1rn  > $out
+
+                # du was not behaving on fedora 19 w/o the -n switch being added to xargs
+
+                    nice -n 19 find . -xdev -maxdepth 2 -mindepth 1 \
+                        -regex './proc/?\|.*/lost\+found/?' -prune \
+                        -o -type d -print 2>$find_stderr|
+                    _non_mountpoint_pathnames|
+                    nice -n 19 xargs -n 4 \
+                        du --summarize -m --one-file-system 2>$du_stderr|
+                    nice -n 19 sort -T $tmpdir -k1,1rn  2>$sort_stderr
+                    pstg=${PIPESTATUS[*]}; ((${pstg// } == 0)) ||
+                        { echo "$FUNCNAME $pstg" >&2; return 1; }
+
+                # Long stable args: 'du -smx'.
+                : <<\________________du_help
+
+                    -m                    like --block-size=1M
+                    -s, --summarize       display only a total for each argument
+________________du_help
+                :
+                : Multiple cats so output is delimited by pathnames.
+                cat $find_stderr
+                cat $du_stderr
+                cat $sort_stderr
+            ) >$out 2>&1
+
+            rm -f $find_stderr $du_stderr $sort_stderr
+        # TBD: validate below close:
+        exec 4>&-
+    )
+    return $?
+
+    : end: _diskfull2
+}
+
+_non_mountpoint_pathnames() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    : Filter a list of pathnames, printing all as is, but skip mountpoint pathnames.
+
+    xargs --no-run-if-empty  \
+        bash -c '
+            for f
+                do
+                    mountpoint -q "$f" ||
+                        echo "$f"
+                done
+        ' leftscript
+
+    return $?
+
+    : end: _non_mountpoint_pathnames
+}
+
+_pathname2inode() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    (
+        set -eu
+        pathname=$1
+        if [[ ! -e $pathname ]];then
+            echo "$FUNCNAME:ERROR:[$pathname] does not exist.">&2
+            return 1
+        fi
+
+        set -- $(command ls -id "$pathname")
+        inode=$1
+
+        if ! [[ $inode =~ ^[0-9]+$ ]];then
+            echo "$FUNCNAME:unknown ERROR:[$inode] from 'ls -i' is not an integer.">&2
+            return 1
+        fi
+        echo $inode
+    )
+    return $?
+
+    : end '_pathname2inode()'
+}
+
+_pathname_inodes_are_equal() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    (
+        set -eu
+        pn1=$1 pn2=$2
+
+        inode1=$(_pathname2inode "$pn1")
+        inode2=$(_pathname2inode "$pn2")
+
+        if [[ $inode1 == $inode2 ]];then
+            return 0
+        else
+            return 1
+        fi
+    )
+    return $?
+
+    : end '_pathname_inodes_are_equal()'
+}
+
+_canpaths_are_equal() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    (
+        set -eu
+        pn1=$1 pn2=$2
+
+        for pn in "$pn1" "$pn2" ;do
+            if [[ ! -e $pn ]];then
+                echo "$FUNCNAME:ERROR: [$pn] only pathnames that exist on file ststem are accepted." >&2
+                return 1
+            fi
+        done
+
+        canpath1=$(canPath "$pn1")
+        canpath2=$(canPath "$pn2")
+
+        if [[ $canpath1 == $canpath2 ]];then
+            return 0
+        else
+            return 1
+        fi
+    )
+    return $?
+    : end '_canpaths_are_equal()'
+}
+
+
+_ar_bashf() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+
+    SYNOPSIS
+        ourname FUNCTION_NAME
+    DESCRIPTION
+        Extract bash function from file.  The functions code layout must comply with assumptions in this script.
+
+____eohd
+
+    (
+        set -eu
+        function=$1
+
+        libs=(
+            ~/iBASHrc/for/usersTSR/new/functions
+            ${_t:-${_29team:-OOPs}}/iBASHrc/functions
+            ${_lib:-${_29lib:-OOPs}}/misc_for_scripts_or_interact.shinc
+            ${_lib:-${_29lib:-OOPs}}/fileutils-misc.shinc
+            ${_lib:-${_29lib:-OOPs}}/corefunctions_interact_or_noninteract_shell.shinc
+        )
+
+        export function
+        perl -ne '
+            BEGIN { our $function = $ENV{function} }
+            our $function;
+            my $found_end_mark, $is_started;
+
+            if (m{^\s*[#:]\s+:?end:?\s*\047?${function}(\(\)\)?\s*$}) {
+                # TODO/FIXME above regex munged/needs testing/repair
+
+                $found_end_mark = 1;
+                print;
+
+                while (<>) {
+                    if (m/\s*}\s*$/) {
+                        print;
+                        $found_end_mark = 0;
+                        $is_started = 0;
+                        last;
+                    }
+                    else {
+                        print;
+                    }
+                }
+            }
+
+            if (m{^\s*$function\s*\(\)}) {
+                $is_started = 1;
+            }
+
+            print if $is_started;
+        ' "${libs[@]}"
+    )
+    return $?
+
+    : end: _ar_bashf
+}
+
+_vwg() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+    results to vim /or STDOUT if STDOUT is redirected/
+
+    SYNOPSIS
+
+    ourname URL...
+
+    wget given URL, by default change source by converting
+    to markdown text via pandoc,
+    and open in vim /unless shell redirection detected/.
+
+    OPTIONS
+    -r          Omit pandoc filtering of wget output.
+    -l          Use lynx -dump instead of pandoc.
+    -E          Do not use editor to display results.
+
+    RATING
+    tone: tool used: often stable: y notable: y
+____eohd
+
+    (
+        [[ ! -s ~/.${FUNCNAME}rc ]] || source ~/.${FUNCNAME}rc
+        : Above may set global env var TMPDIR /for vim/, hence this isolating subshell.
+
+        orig_args=("$@")
+
+        # ==================================================
+        # parse commandline switches
+        # ==================================================
+        local opt_true=1 opt_char badOpt=
+        OPTIND=1
+          # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+        OPT_o= OPT_r= OPT_E= OPT_V= OPT_f= OPT_l=
+        while getopts orEVfl opt_char
+        do
+           # save info in an "OPT_*" env var.
+           [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+             badOpt=1
+        done
+        shift $(( $OPTIND -1 ))
+
+        # If badOpt:  If in function return 1, else exit 1:
+        [[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
+
+        if [[ $# == 0 ]]; then
+            local url
+
+            export HISTFILE=~/.${FUNCNAME}_history
+            ! test -s "$HISTFILE" || history -r $HISTFILE
+
+            read -r -e -p 'url > ' url     >&2
+                # Redirected prompt to STDERR since we might be in a pipe.
+                : TODO: Find tty and write there.
+
+            if [[ -n $url ]]; then
+                history -s -- $url
+                history -w
+            fi
+
+            [[ -n $url ]] || return
+            set -- "$url"
+        fi
+
+        if [[ -t 1   &&   -z $OPT_E ]];then
+
+            # STDOUT is a tty.
+
+            # CAREFUL! CALLING ourself here.
+            $FUNCNAME -o -E "${orig_args[@]}"  2>&1 |vim -
+                : The -o tells wget to use -o LOGFILEHERE.  Needed here else
+                : wget creates annoying logfiles in $PWD.  LOGFILEHERE is set with mktemp to a log below ~/tmp.
+            return
+        fi
+
+        (
+          if [[ $# == 0 ]];then
+             read -r -p ' url> '
+             set -- "$REPLY"
+          fi
+
+          local WGETOUTF=$(mktemp /tmp/$FUNCNAME.1.XXXXX)
+
+          local url
+          for url in "$@";do
+
+            set -- "$url"
+            ## wget and pandoc invoked here:
+            (
+              set -e
+              [[ -n $OPT_V ]] || set -x
+
+              [[ -z $OPT_f ]] || : " $url"
+
+              if [[ -n $OPT_o ]];then
+                wget_log=$(mktemp ~/tmp/$FUNCNAME.wget_log.XXX)
+              fi
+
+              wget ${OPT_o:+-o $wget_log} --no-check-certificate -O - "$url" > $WGETOUTF
+              [[ -z $OPT_r ]] || { cat $WGETOUTF; return 0; }
+
+              local file_type=$(file - < $WGETOUTF)
+                # eg:
+                #   $ file - < Evil
+                #   /dev/stdin: gzip compressed data, from Unix
+
+              # example of compressed webpage: http://www.emacswiki.org/emacs/Evil
+
+              if [[ $file_type =~ /dev/stdin:\ gzip\ compressed\ data ]];then
+                local WGETOUTF2=$(mktemp /tmp/$FUNCNAME.2.XXXXX)
+                zcat $WGETOUTF > $WGETOUTF2
+                WGETOUTF_FINAL=$WGETOUTF2
+              else
+                WGETOUTF_FINAL=$WGETOUTF
+              fi
+
+              if [[ -z $OPT_l ]];then
+                _html2markdown ${OPT_f:+-f}     < $WGETOUTF_FINAL
+              else
+                command lynx -dump -force_html -stdin < $WGETOUTF_FINAL
+              fi
+
+              [[ -z $OPT_f ]] || : " $url"
+
+              rm -f $WGETOUTF ${WGETOUTF2:-}
+             ) 2>&1
+
+           done
+      )
+    )
+    : :end '_vwg()'
+}
+
+_vcu() {
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : curl pendant of _vwg
+
+  (
+    [[ ! -s ~/.${FUNCNAME}rc ]] || source ~/.${FUNCNAME}rc
+    : Above may set global env var TMPDIR /for vim/, hence this isolating subshell.
+
+    if [[ -t 1   &&   -z $OPT_E ]];then
+      $FUNCNAME "$@" 2>&1 |vim -
+      return
+    fi
+
+    # ==================================================
+    # parse commandline switches
+    # ==================================================
+    local opt_true=1 opt_char badOpt=
+    OPTIND=1
+      # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+    local OPT_r= OPT_E= OPT_V= OPT_f=
+    while getopts rEVf opt_char
+    do
+       # save info in an "OPT_*" env var.
+       [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+         badOpt=1
+    done
+    shift $(( $OPTIND -1 ))
+
+    # If badOpt:  If in function return 1, else exit 1:
+    [[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
+
+    (
+
+      if [[ $# == 0 ]];then
+         read -r -p ' url> '
+         set -- "$REPLY"
+      fi
+
+      local CURLOUTF=$(mktemp /tmp/$FUNCNAME.1.XXXXX)
+
+      local url
+      for url in "$@";do
+
+        set -- "$url"
+        ## curl and pandoc invoked here:
+        (
+          set -e
+          [[ -n $OPT_V ]] || set -x
+
+          curl --insecure "$url" > $CURLOUTF
+          #wget --no-check-certificate -O - "$url" > $CURLOUTF
+          [[ -n $OPT_r ]] && { cat $CURLOUTF; return 0; }
+
+          local file_type=$(file - < $CURLOUTF)
+            # eg:
+            #   $ file - < Evil
+            #   /dev/stdin: gzip compressed data, from Unix
+
+          # example of compressed webpage: http://www.emacswiki.org/emacs/Evil
+
+          if [[ $file_type =~ /dev/stdin:\ gzip\ compressed\ data ]];then
+            local CURLOUTF2=$(mktemp /tmp/$FUNCNAME.2.XXXXX)
+            zcat $CURLOUTF > $CURLOUTF2
+            CURLOUTF_FINAL=$CURLOUTF2
+          else
+            CURLOUTF_FINAL=$CURLOUTF
+          fi
+
+          [[ -z $OPT_f ]] || echo ":  $url"
+          _html2markdown ${OPT_f:+-f} < $CURLOUTF_FINAL
+          [[ -z $OPT_f ]] || echo ":  $url"
+
+          rm -f $CURLOUTF $CURLOUTF2
+        ) 2>&1
+
+      done
+    )
+  )
+}
+
+_html2markdown() {
+
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    : expects STDIN is HTML
+    local HTML=$(mktemp ~/tmp/$FUNCNAME.HTML.STDIN.XXXXX)
+
+    local opt_true=1 opt_char badOpt=
+    OPTIND=1
+      # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+    local OPT_V= OPT_w= OPT_D= OPT_f
+    while getopts vwDf opt_char
+    do
+       # save info in an "OPT_*" env var.
+       [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+         badOpt=1
+    done
+    shift $(( $OPTIND -1 ))
+
+    # If badOpt:  If in function return 1, else exit 1:
+    [[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
+
+    (
+        [[ -n $OPT_V ]] || set -x
+        set -e
+
+        : saving HTML to $HTML
+        if [[ -n $OPT_w ]];then
+          w3m -I utf-8 > $HTML
+            # TBD: not convinced this adds any value
+            # Got -I switch from nmh /usr/local/nmh/etc/mhn.defaults.  Not in centos 5.x manpage.
+            # TBD: does -I do anything in centos 5.x?
+        else
+          cat > $HTML
+        fi
+
+        # convert to markdown
+        # TBD/mystery: In certain situations --columns is ignored and no wrapping takes place - why?
+
+        # PANDOC_SETTINGS=markdown-raw_html-link_attributes-escaped_line_breaks-grid_tables
+        PANDOC_SETTINGS=markdown-raw_html-link_attributes-escaped_line_breaks
+        markdown_colums_def=140
+        if ! pandoc -f html \
+                -t $PANDOC_SETTINGS \
+                --columns=${markdown_colums:-$markdown_colums_def} < $HTML
+        then
+            : WARNING: retrying, by filtering w/_toutf8 before pandoc
+            _toutf8 < $HTML |pandoc -f html \
+                -t $PANDOC_SETTINGS \
+                --columns=${markdown_colums:-$markdown_colums_def}
+        fi
+
+        if [[ -n $OPT_D ]] ;then
+            : '-D => leaving:' $HTML
+        else
+            rm -f $HTML
+        fi
+    )
+    return $?
+
+    : end '_html2markdown()'
+}
+
+_pathnameAsFilename() {
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : Returns pathname as a filename with slashes replaced by ",,".
+  : Converts pathname to a basename. :pathname2basename:pathname2filename
+
+  (( $# > 0 )) || { echo USAGE: $FUNCNAME PATHNAME... >&2; return 1; }
+  local f
+  for f ;do
+    local pn="$(canPath "$f")"
+    pn="${pn//\//,,}"
+    pn="${pn// /_}"
+    echo "$pn"
+  done
+}
+
+_read_raw_disk_all_health_check_wc() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    : <<\____eohd
+    SYNOPSIS
+        Count bytes in file. Compare w/expected count.
+
+    USAGE
+        ourname FILE [EXPECTED_COUNT_IN_BYTES]
+
+    DESCRIPTION
+        Used in cron job on block device file like /dev/sda, to ensure that all bytes are readable.
+____eohd
+
+    (
+        set -eu
+        disk_block_dev=$1
+        expected_count=${2:-}
+        {
+            echo "disk_block_dev: [$1]"
+            date
+            count=$(set -x; time nice -n 19 wc -c < $disk_block_dev )
+            date
+
+            echo
+            echo "count: [$count]"
+            echo "expected_count: [${expected_count-}]"
+
+        } >&2
+
+        if [[ ! -n $count ]];then
+            return 1
+        fi
+
+        if [[ -n $expected_count && $count != $expected_count ]];then
+            return 1
+        fi
+
+        return 0
+    )
+    return $?
+
+    : end '_read_raw_disk_all_health_check_wc()'
+}
+
+_maybe_texinfo_file() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    : created since 'file' command does not grok texinfo files
+    perl -ne  '
+        use strict;
+        use warnings;
+
+        BEGIN {
+            our $unit_set="";
+        }
+
+        our ($chars_read, $null, $del, $unit_set,$lines);
+
+        $chars_read += length($_);
+        $lines++;
+
+        if( $chars_read > 6000 and ! $unit_set) {
+            exit;
+        }
+
+        if ( /\000/ ) {
+            $null++;
+            s~\000~~g;
+        }
+
+        if ( /\177/ ) {
+            $del++;
+            s~\177~~g;
+        }
+
+        if ( /\037/ ) {
+            # Displayed in vim as: ^_
+            $unit_set++;
+            s~\037~~g;
+        }
+
+        print;
+
+        END {
+            my $av_line_len = 0;
+
+            if ($lines) {
+                $av_line_len = $chars_read / $lines;
+            }
+            else {
+                $lines = 0;
+            }
+
+            #printf "\$null: [%s] \$del: [%s] \$unit_set: [%s] \$av_line_len [%f] \$lines: [%s]\n",$null, $del,$unit_set,$av_line_len, $lines;
+            if (    $lines > 10
+                 && $av_line_len < 300
+                 && $unit_set >= 3 ) {
+
+                $? = 0}
+            else {
+                $? = 1
+            }
+        }
+    '
+}
+
+dirname_of_this_depth1plus_filepathname__exists() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    # Fix this. ./foo were foo is a file should be supported.
+    # foo by itself should fail
+    (
+    set -eu
+    pn=${1%/}
+
+    : Pathname can not be a dir.  The dirname of pathname must be a real dir
+    : The whole pathname does not have to refer to an existing file.
+    : The common use case is that the pathname will be used to create
+    : a tempfile.
+
+    : ' Min depth examples: a/b  # ./a/ must be a dir.  '
+    : '                   ./foo                         '
+
+    if ! [[ $pn =~ / ]];then
+        # echo "$FUNCNAME:ERROR: [$pn] must contain a slash." >&2
+        return 1
+    fi
+
+    local dn=$(dirname "$pn")
+    if [[ -d $dn ]];then
+        echo "$dn"
+        return 0
+    else
+        return 1
+    fi
+    )
+}
+
+_is_7bit_ascii() {
+    : personal function, _func_ok2unset_
+
+    <<\____eohd
+    Filter. Return 0, unless non 7 bit charcter found.
+
+____eohd
+
+    perl -lne '
+
+        $not_7bit++ if /[\200-\377]/;
+
+        END {
+            $? = 1 if ($not_7bit);
+        }
+    '
+
+    return
+    : end '_is_7bit_ascii()'
+}
+
+_man_file_2_man_command_filter() {
+
+    : _func_ok2unset_ personal function
+    perl -ne '
+        ($c,$a, $b) = $_ =~ m{^\s*(/.*?)/man(\d)/([^/]+)\.\d(?:\.gz)?};
+
+        print "MANPATH=$c    man $a $b\n" if ( $c && $a && $b );
+    '
+
+#     '  <<\____eohd
+#       /usr/share/man/zh_CN/man8/usermod.8.gz
+#       /usr/share/man/man5/sudo.conf.5.gz
+#       /usr/share/man/man5/sudoers.5.gz
+#       /usr/share/man/man5/sudoers.ldap.5.gz
+#       /usr/share/man/man8/sudo.8.gz
+#       /usr/share/man/man8/sudoedit.8.gz
+#       /usr/share/man/man8/sudoreplay.8.gz
+#       /usr/share/man/man8/visudo.8.gz
+# ____eohd
+
+    # end: _man_file_2_man_command_filter
+}
+
+_man_file_dump() {
+
+    : _func_ok2unset_ personal function
+    local f
+    for f in "$@";do
+        job=$( _man_file_2_man_command_filter <<<$f )
+        job=${job/ man / _man2ascii }
+        eval $job
+    done
+}
+
+_show_file_as_text() {
+
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    local f file_type ungzipped
+    : TBD chg default tmp dir.  Cleanup temp files.
+
+    <<\____eohd
+
+    OPTIONS
+        
+        lsskip
+        hostnameskip
+        curlyskip
+        xtraceskip
+
+        Above literals are passed to _pr and
+        may be in a space delimited list as a single argument to -o.
+
+____eohd
+
+    local options
+    if [[ ${1:-} == -o ]];then
+        options=$2
+        shift 2
+    fi
+
+    (( $# > 0 )) || { echo "$FUNCNAME: No pathname arguments/nothing to to!" >&2; return 1; }
+
+    (
+        for f; do
+
+            if [[ ! -r $f ]];then
+                echo $FUNCNAME:WARNING: [$f] not readable.
+                ls -l "$f"
+                continue
+            fi >&2
+
+            : cm:nv9i
+
+            mightbe_path_to_a_man_page=$( _man_file_2_man_command_filter <<< "$f" )
+
+            f="$(canonicalPath_ "$f")"
+            file_type=$(file - < "$f")
+
+            if    [[ $file_type =~ troff\ or\ preprocessor\ input\ text ]] \
+               || [[ $file_type =~ troff\ or\ preprocessor\ input,\ ASCII\ text ]] \
+               || [[ -n $mightbe_path_to_a_man_page ]]
+            then  # orange_if {
+                : cm:2axd
+                echo "_man_file_dump -v [$f] {{{"
+                _man_file_dump -v "$f"
+                echo ":end _man_file_dump -v [$f] }}}"
+                echo
+            elif [[ $file_type =~ text ]];then
+                if [[ $f =~ \.html?$ ]];then
+                    echo -n '@@ '
+                    _pathname_canonical_filereport -B -C "$f"
+                    echo
+                    echo $FUNCNAME: converting html to markdown.
+
+                    local markdown="$(mktemp "/tmp/$(_pathnameAsFilename "$f").markdown.XXX")"
+                    _html2markdown < $f > $markdown
+                    _show_file_as_text "$markdown"
+                else
+                    _pr ${options:+-o "$options"} "$f"
+                fi
+
+            elif [[ $file_type =~ Perl\ POD\ document ]];then
+                local podastext="$(mktemp "/tmp/$(_pathnameAsFilename "$f").PODasText.XXX")"
+                perldoc -o text $f > $podastext
+                _show_file_as_text "$podastext"
+            elif [[ $file_type =~ /dev/stdin:\ gzip\ compressed\ data ]];then
+                #local ungzipped="/tmp/$(_pathnameAsFilename "$f").ungzipped"
+                : cm:fs2f
+                local ungzipped="$(mktemp "/tmp/$(_pathnameAsFilename "$f").ungzipped.XXX")"
+                gzip -d < "$f" > $ungzipped
+                _show_file_as_text "$ungzipped"
+            elif [[ $file_type =~ PDF\ document ]];then
+                # TODO better handling of   ??
+                echo "_pdfcat [$f] "
+                _pdfcat "$f"
+                echo ":end _pdfcat [$f] "
+                echo
+            elif _is_7bit_ascii < "$f" ;then
+                _pr ${options:+-o "$options"} "$f"
+            else
+                # file command is no help, file is unknown
+                local TMPF=$(mktemp /tmp/$FUNCNAME.XXXX)
+                if _maybe_texinfo_file < "$f" > $TMPF;then
+                    if file - < $TMPF |egrep -q '(ASCII|UTF-8|text)';then
+                        _pr ${options:+-o "$options"} "$f"
+                    else
+                        echo " $FUNCNAME:WARNING:not text: $f" >&2
+                        echo "  $f: [$file_type] "  >&2
+                    fi
+                else
+                  echo " $FUNCNAME:WARNING:not text: $f" >&2
+                  echo "  $f: [$file_type] "  >&2
+                fi
+                rm -f $TMPF
+
+            fi  # end orange_if }
+        done
+    )
+    return $?
+
+    : end '_show_file_as_text()'
+}
+_shof() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    _show_file_as_text "$@"
+}
+
+_pn_alias() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    : Manage pathname aliases /FILE nicknames.
+
+    <<\____eohd
+
+    ourname
+        # Show all nicks.
+    ourname BASENAME_NICK
+        # 2v PATHNAME
+    ourname PATHNAME BASENAME_NICK
+        # new.
+    ourname -d BASENAME_NICK
+        # Delete.
+    ourname -p BASENAME_NICK
+        # Show pathname.
+    ourname -s BASENAME_NICK
+        # _shof pathname.
+
+____eohd
+
+    (
+        set -eu
+        local files_dir=${HOME_ALT:-$HOME}/files
+        mkdir -p "$files_dir" || return 1
+
+        local action=
+
+        if [[ ${1:-} == -d ]]; then
+            action=delete
+            shift
+        elif [[ ${1:-} == -p ]]; then
+            action=showpathname
+            shift
+        elif [[ ${1:-} == -s ]]; then
+            action=_show_file_as_text
+            shift
+        fi
+
+        dispatch() {
+            if [[ -z $action ]];then
+                2v "$dest"
+            elif [[ $action == showpathname ]];then
+                echo "$dest"
+            elif [[ $action == _show_file_as_text ]];then
+                _show_file_as_text "$dest"
+            fi
+        }
+
+        if [[ $# == 2 ]]; then
+            : New file.
+            file=$1 nickname=$2
+
+            file_rp=$(_realpath "$file")
+            (
+                set -x
+                ln -sf "$file_rp" $files_dir/$nickname
+            )
+            return
+        elif [[ $# == 1 && $action == delete ]]; then
+
+            (
+                nickname=$1
+                set -x
+                rm -f $files_dir/$nickname
+            )
+            return
+        elif [[ $# == 1 ]]; then
+            if [[ -L $files_dir/$1 ]];then
+                nickname=$1
+                local dest=$(_realpath "$files_dir/$nickname")
+                dispatch "$dest"
+                return 0
+            elif [[ -f $files_dir/$1 ]];then
+                nickname=$1
+                dest=$(source "$files_dir/$nickname")
+                dispatch "$dest"
+                return 0
+            else
+                echo "$FUNCNAME:ERROR: [$1] not a file or sym link below $files_dir/." >&2
+                return 1
+            fi
+        elif [[ $# == 0 ]]; then
+            ls -ldog $files_dir/*
+        else
+            echo $FUNCNAME: oops ... TODO - Usage/help would show here.>&2
+            return 1
+        fi
+    )
+    return $?
+
+    : end '_pn_alias()'
+}
+
+_man2text() {
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+  local verbose=
+  if [[ $1 == -v ]];then
+    shift
+    verbose=1
+  fi
+
+  local file
+
+  for file in "${@:--}";do
+    [[ -z $verbose ]] || echo ":  $FUNCNAME $file"
+    groff -t -e -mandoc -Tascii $file 2>&1 |col -bx
+    [[ -z $verbose ]] || echo ":  $FUNCNAME $file"
+  done
+
+  #  $ zcat /usr/share/man/man1/perlrun.1.gz|file -
+  # /dev/stdin: troff or preprocessor input text
+
+  : http://unix.stackexchange.com/questions/15855/how-to-dump-a-man-page
+}
+
+_istextfile_perl() {
+
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : False positives: thinks some pdf files are text.
+  (
+  set -u
+  perl -ne '$istext = 1 if (-T "$ARGV" ); END { $? = 1 unless($istext); }' $1
+  )
+}
+
+_istextfile() {
+
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  local verbose=
+  [[ $1 != -v ]]  || { shift; verbose=1; }
+
+  (
+  set -u
+  local  file_type=$(file - < "$1")
+  file_type=${file_type#*: }
+
+  if [[ $file_type =~ text ]];then
+    [[ $verbose != 1 ]] || echo "$FUNCNAME:yes [$file_type]" >&2
+    return 0
+  else
+    [[ $verbose != 1 ]] || echo "$FUNCNAME:NO [$file_type]" >&2
+    return 1
+  fi
+  )
+}
+
+_isonlydirs()
+{
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : --------------------------------------------------------------------
+  : Synopsis: return 0 if a dir contains only empty subdirs
+  : --------------------------------------------------------------------
+  local dir=${1:-}
+  [[ -d $dir ]] || return 1
+
+  local nondirs=$(find "$dir" -not -type d ) || return $?
+
+  ! [[ -n $nondirs ]]
+}
+
+dirISempty() {
+
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : --------------------------------------------------------------------
+  : Synopsis: return 0 if a dir empty
+  : --------------------------------------------------------------------
+  (
+  : No dependency on errexit aborts.
+  set -u
+  local dir=$1
+
+  [[ -n $(find "$dir" -maxdepth 0 -type d -empty) ]] && return 0 || return 1
+  )
+}
+
+bashSrcAryShow() {
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : --------------------------------------------------------------------
+  : Synopsis: Print all members of '"${BASH_SOURCE[@]}"' array.
+  : --------------------------------------------------------------------
+  arrayShow BASH_SOURCE
+}
+
+arrayShow() {
+
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  (
+  set -u
+  array=$1
+  local i= j=0
+  eval for i in '"${'"$array"'[@]}";do' echo '"'"$array"'[$j]:' '[$i]";' let j++ '||' ':;' done
+  )
+}
+
+_findSafe() {
+
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : Find only safe pathnames, ie those not containing any CNTRL chars.
+  : 'Eliminating, for eg: CNTRL-M, CNTRL-I, CNTRL-L, ESC; escape chars that may alter terminal when pathname is printed to terminal.'
+  : "based on 2009-03-24 (revised 2014-06-27) David A. Wheeler:  http://www.dwheeler.com/essays/fixing-unix-linux-filenames.html"
+  : ourname [[-p PATHNAME]...]  [ANYFINDARG]...
+  :
+  : Important tip /  eg.  The IFS="" below is required to support trailing spaces in a pathname:
+  : '  _findSafe | while IFS="" read -r pn; echo "[$pn]";done'
+
+  local cntrlChars="$( printf '*[\001-\037\177]*' )"
+    # $ printf '*[\001-\037\177]*' |od -a
+    # 0000000   *   [ 001   - 037 177   ]   *
+    #         052 133 001 055 037 177 135 052
+    #           *   [ soh   -  us del   ]   *
+    # 0000008
+
+  local opt_true=1 opt_char badOpt=
+  OPTIND=1
+
+  _findSafePathNames=()
+
+  local OPT_p=
+  while getopts p: opt_char                               # no leading : => normal getopts error reporting
+  do
+    # save info in an "OPT_*" env var.
+    [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+      badOpt=1
+
+    if [[ -n $OPT_p ]];then
+      _findSafePathNames=(
+        ${_findSafePathNames[@]:+"${_findSafePathNames[@]}"}
+        "$OPT_p"
+      )
+      OPT_p=
+    fi
+  done
+  shift $(( $OPTIND -1 ))
+
+  [[ -z $badOpt ]] || { : help; return 1 ; }
+
+  :
+  : "Ignore pathnames with \n's or \t's or any other control chars:"
+  : '### main step'
+  find "${_findSafePathNames[@]:-.}" ! -name "$cntrlChars" "$@"
+  : all Done
+
+  unset _findSafePathNames
+
+  # IMP tip for using this function: Setting IFS="" is needed for 'read -r':
+  #   # 13:33:11 Fri 140801 5j 2 3237 w1 ~/tmp/TMPD.1408011317
+  #   # odin rodmant $ _findSafe |while read -r foo; do echo "[$foo]";done
+  #   + find . '!' -name '*[-]*'
+  #   [.]
+  #   [./   a   b cd e]
+  #   # 13:33:18 Fri 140801 5j 2 3237 w1 ~/tmp/TMPD.1408011317
+  #   # odin rodmant $ _findSafe |while IFS="" read -r foo; do echo "[$foo]";done
+  #   + find . '!' -name '*[-]*'
+  #   [.]
+  #   [./   a   b cd e   ]
+
+}
+
+_sourceConfigs() {
+
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    : 'source config files named $OPT_b below dir $OPT_d'
+
+    local opt_true=1 opt_char badOpt= fail=
+    OPTIND=1
+    local OPT_d= OPT_b= filesToSrc= toSrc= f toSrcScript
+    while getopts d:b: opt_char                               # no leading : => normal getopts error reporting
+    do
+       # save info in an "OPT_*" env var.
+       [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+         badOpt=1
+    done
+    shift $(( $OPTIND -1 ))
+
+    # If badOpt:  If in function return 1, else exit 1:
+    [[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
+
+    [[ -d $OPT_d ]] || { fail=1; echo $FUNCNAME: ERROR: -d CONFIGDIR. >&2; }
+    [[ -n $OPT_b ]] || { fail=1; echo $FUNCNAME: ERROR: -b CONFIG_BASENAME. >&2; }
+    [[ -z $fail ]]  || { return 1; }
+
+    toSrcScript=$(mktemp /tmp/$FUNCNAME.toSrcScript.XXXXXX)
+    _findSafe -p "$OPT_d" -- -name "$OPT_b" |sort|
+    while IFS="" read -r f;do
+        [[ ! -s $f ]] || { echo source \""$f"\" >> $toSrcScript ; }
+    done
+
+    if [[ ! -s $toSrcScript ]];then
+        echo "$FUNCNAME: ERROR: no config files below [$OPT_d] named [$OPT_b] found. " >&2
+        rm -f $toSrcScript
+        return 1
+    fi
+
+    source $toSrcScript
+    rm -f $toSrcScript
+}
+
+sourceSubConfigFiles() {
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+  # This function should be invoked within a "top level" bash config
+  # file; ig an 'rc' file at the top of $_29team.  If said config file
+  # is "FOOrc", then it is assumed that "FOOrc" was sourced by the
+  # script "FOO" that needs the config settings.  The dir containing
+  # "FOOrc" will be searched recursively for additional "FOOrc" files
+  # and they will be sourced.
+
+  # Find and source all config files with same base name as current
+  # one, which itself runs $FUNCNAME.
+
+  local subconfigs f oIFS toSrc
+  local      dir="$(  dirname "${BASH_SOURCE[1]}" )"
+  local filename="$( basename "${BASH_SOURCE[1]}" )"
+
+  local toSrcScript=$(mktemp /tmp/$FUNCNAME.toSrcScript.XXXXXX)
+
+  #                   vvvvvvvvvvvvvvvvv------------------------------------- hack to pass in "-mindepth 2"
+  _findSafe -p "$dir" -p -mindepth -p 2 -- \
+    -regex ".*/\(RCS\|@hold\@burn\)" -prune -o \
+    -type f -name "$filename" -print |sort|
+  while IFS="" read -r f;do
+    [[ ! -s $f ]] || {
+      echo source \""$f"\" >> $toSrcScript
+      echo "$FUNCNAME: planning to source: [$f]" >&2
+    }
+  done
+
+  if [[ ! -s $toSrcScript ]];then
+    echo "$FUNCNAME: ERROR: no config files below [$dir] named [$filename] found." >&2
+    rm -f $toSrcScript
+    return 1
+  fi
+
+  source $toSrcScript
+  rm -f $toSrcScript
+  echo $FUNCNAME: done >&2
+}
+
+_backfile() {
+
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : --------------------------------------------------------------------
+  : Synopsis: copy file to a backup w/md5sum added to name, unless
+  : valid backup made by $ourname exists
+  : --------------------------------------------------------------------
+
+  : backup files using md5sum in name, unless valid backup exists
+  : _func_ok2unset_ part of fileutils-misc.shinc
+  (
+    set -ue
+    for file ;do
+      md5sum=$( set -- $(md5sum "$file") ; echo $1)
+      now=$( date '+%Y.%m.%d.%H%M%S' )
+      ext=${now}-md5sum.bak
+
+      : find a writable destdir
+      local filebn="$(basename "$file")"
+      local destdir="$(dirname "$file")"
+      if [[ ! -w $destdir ]];then
+        if [[ -w ~/tmp/ ]];then
+          destdir=~/tmp
+        else
+          destdir=/tmp
+        fi
+      fi
+
+      local destpath="$destdir/$filebn.${md5sum}-$ext"
+
+      if test -s "$destdir/$filebn.${md5sum}-"* ;then
+        echo $FUNCNAME: done already
+        stat "$destdir/$filebn.${md5sum}-"*
+        ls -l "$destdir/$filebn.${md5sum}-"*
+        return 0
+      elif [[ $? = 1 ]];then
+        (set -x;command cp $file "$destpath")
+      else
+        # probably 2 or more backup files, so fail
+        echo $FUNCNAME:failed: \[ test -s "$destdir/$filebn.${md5sum}-"* ] >&2
+        return $?
+      fi
+    done
+  )
+  # end: _can_delete_symlink
+}
+
+_can_delete_file_filter() {
+
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    : <<\____eohd
+    SYNOPSIS: Takes null separated file pathnames on STDIN; echos deletable pathnames only.
+
+    Credit to: http://www.dwheeler.com/essays/fixing-unix-linux-filenames.html            David A Wheeler
+____eohd
+
+    while IFS="" read -r -d "" file ; do
+        # Use "$file" not $file everywhere.
+
+        if ! _dirname_writable "$file";then
+            echo $FUNCNAME: ERROR: parent dir not writable.
+            echo "    Can not delete [$file]."
+            (set -x;id -un; ls -l "$file")
+            echo
+            continue
+        fi >&2
+
+        if ( ! [[ -O "$file" ]] && _sticky_set_on_dirname "$file" );then
+            echo $FUNCNAME: ERROR: Sticky bit set on containing dir.
+            echo "    Can not delete [$file]." >&2
+            (set -x;id -un; ls -l "$file")
+            echo
+            continue
+        fi >&2
+
+        : Parent dir is writable.
+
+        echo "$file"
+
+        # if [[ ! -L "$file" || -O "$file" ]];then
+        #     echo "$file"
+        # elif ( [[ -L "$file" ]] && _can_delete_symlink "$file" );then
+        #     : Symbolic link we own or in our group.
+        #     echo "$file"
+        # else
+        #     {
+        #     echo "$FUNCNAME:WARNING: [$file] not deletable."
+        #     ls -ld $file .
+        #     echo
+        #     } >&2
+        # fi
+
+    done
+    # end: _can_delete_file_filter
+}
+
+_sticky_set_on_dirname() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    : <<\____eohd
+        $ stat /tmp
+          File: ‘/tmp’
+          Size: 8920            Blocks: 0          IO Block: 4096   directory
+        Device: 20h/32d Inode: 11382       Links: 59
+        Access: (1777/drwxrwxrwt)  Uid: (    0/    root)   Gid: (    0/    root)
+        --snip
+____eohd
+
+    (
+        set -u
+
+        pathname=$1
+        dirname=$(dirname "$pathname")
+        [[ -d $dirname ]] ||
+        {
+            echo $FUNCNAME:ERROR: Not a directory: [$dirname]. >&2
+            return 2
+        }
+
+        stat "$dirname"|
+        perl -lne '
+            $sticky = "y" if(m{^Access: \([^)]+t\)});
+
+            END { $?=1 unless($sticky) }
+        '
+        pstg=${PIPESTATUS[*]}
+        local nospace_pstg=${pstg// }
+        if (( $nospace_pstg == 01 )) ; then
+            : Not sticky
+            return 1
+        elif (( $nospace_pstg == 0 )); then
+            : Sticky
+            return 0
+        else
+            : Bad args or internal error.
+            echo "ERROR:$FUNCNAME:PIPESTATUS: $pstg "
+            return 2
+        fi
+    )
+    # end: _sticky_set_on_dirname
+}
+
+_dirname_writable() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    (
+        set -u
+
+        pathname=$1
+        dirname=$(dirname "$pathname")
+        [[ -d $dirname ]] ||
+        {
+            echo $FUNCNAME:ERROR: Not a directory: [$dirname]. >&2
+            return 2
+        }
+
+        [[ -w $dirname ]]
+    )
+}
+
+_can_delete_symlink() {
+    : Think this is obsolete or not needed.
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    (
+        slink=$1
+        user=$(id -un)
+        [[ -n $user ]] || { echo $FUNCNAME:ERROR: Could not identify current user.>&2; return 1; }
+        [[ -L $slink ]] || { echo $FUNCNAME:ERROR: [$slink] should be a symbolic link. >&2; return 1; }
+
+        slinkowner=$(stat --printf=%U "$slink")
+        [[ -n $slinkowner ]] || { echo $FUNCNAME:ERROR: Could not get owner for symlink [$slink]. >&2; return 1; }
+
+        slinkgroup=$(stat --printf=%G "$slink")
+        [[ -n $slinkgroup ]] || { echo $FUNCNAME:ERROR: Could not get group for symlink [$slink]. >&2; return 1; }
+
+        if (   [[ $user == $slinkowner ]] \
+            || $( _user_is_in_group $slinkgroup ) )
+        then
+            return 0
+        else
+            return 1
+        fi
+    )
+    # end: _can_delete_symlink
+}
+
+cpf__but_bu_1st() {
+
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    : SYNOPSIS: Wrapper for 'cp' accepting exactly two args. Backs up dest file first,
+    : unless it is already a clone.
+    :
+    : 'USAGE: ourname SOURCEFILE <DESTFILE|DESTDIR>'
+    (
+    set -eu
+    local src_file=$1
+    local dest_file=$2
+
+    if [[ -d $dest_file ]];then
+        dest_file=$dest_file/"${src_file##*/}"
+        #                    ^^^^^^^^^^^^^^^^^-- basename
+    elif [[ -L $dest_file ]];then
+        echo $FUNCNAME: ERROR: dest path is sym link to file. Seems safest to abort. >&2
+        return 1
+    fi
+
+    if [[ ! -f $dest_file ]];then
+        (set -x;: dest file is new;command cp    -p          "$src_file" "$dest_file")
+    elif out=$(exec 2>&1;set -x;cmp -s "$src_file" "$dest_file");then
+        echo $out >&2
+        return
+    else
+        (set -x;VERSION_CONTROL=numbered command cp -v -p --backup "$src_file" "$dest_file")
+    fi
+    )
+}
+_cpbk() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    cpf__but_bu_1st "$@"
+}
+
+_tar_dir_() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+    SYNOPSIS
+        tar a directory, echo pathname of resulting archive
+
+        ourname [OPTIONS] DIR_TO_BACKUP
+            tar a directory, echo pathname of resulting archive
+
+    DESCRIPTION
+        DIR_TO_BACKUP defaults to ".".  By default complete DIR_TO_BACKUP pathname is part of
+        tar archive name.
+
+    OPTIONS
+
+        -d ARCHIVE_PARENTDIR_PATHNAME
+        -l .................. do not echo archive name, but show archive w/ls -log
+        -q .................. Do NOT create archive. Echo archive name and exit.
+
+        chg the archive file naming:
+        -D .................. adds date string
+        -H .................. remove short hostname from archive basename
+        -b .................. archive name has dirname part from DIR_TO_BACKUP, instead of complete pathname.
+        -p NAME_PREFIX ...... prepends to archive name basename
+        -a NAME_SUFFIX ...... added to archive name before extension
+        -v .................. echos archive name to STDERR at start
+        -R TICKS
+            Add "rotation TICKS" integer ( % TICK ). Default TICK length is 1 day.
+            -R 3 => tar filename suffix cycles through { 0,1,2 } for each TICK duration.
+
+        -t DAYSPERTICK
+
+    EXAMPLES
+
+        ~/.ssh $ _tar_dir_
+        /a/jdoe/tmp/epjdn._pn,,a,,jdoe,,.ssh.tar.gz
+
+        ~/.ssh $ _tar_dir_ -v -l -bD                                                    # alias _bd
+        --snip
+        -rw-rw-r--. 1 5802 Dec  6 06:18 /a/jdoe/tmp/epjdn..ssh.1712060618.tar.gz
+
+        ~/.ssh $ _tar_dir_ -v -l -Hb                                                    # alias _Td
+        --snip
+        -rw-rw-r--. 1 5802 Dec  6 06:19 /a/jdoe/tmp/.ssh.tar.gz
+
+        ~/.ssh $ _tar_dir_ -R 4 -t 60
+        /a/jdoe/tmp/epjdn._pn,,a,,jdoe,,.ssh.60-dpt.3.tar.gz
+
+    Suggested aliases:
+        " alias _Td=': personal alias, dead simple, short tar archive naming; _tar_dir_ -v -l -Hb'  "
+        " alias _bd=': personal alias, cur date/time in tar archive name;_tar_dir_ -v -l -bD' "
+        " alias _dtar='_tar_dir_' "
+        " alias _td=': personal alias, long tar archive names, w/hostname;_tar_dir_' "
+____eohd
+
+    (
+        set -eu
+
+        local _our_args=("$@")
+
+        opt_true=1 OPTIND=1
+         # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+        local OPT_v OPT_p OPT_l OPT_q= OPT_b OPT_D OPT_H OPT_d OPT_R OPT_a OPT_t=
+        while getopts :vp:lqbDHd:R:a:t: opt_char
+        do
+           # save info in an "OPT_*" env var.
+           test "$opt_char" != \? && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+             { echo $FUNCNAME:getopts:ERROR: bad option \? >&2; return 1; }
+        done
+        shift $(( $OPTIND -1 ))
+        unset opt_true opt_char
+
+        if (( $# > 1 ));then
+          : Allow multiple dirs, by calling self, but abort entire list, if any one fails.
+          local _dir
+          for _dir;do
+
+            $FUNCNAME \
+              ${OPT_v:+-v} \
+              ${OPT_p:+-p "$OPT_p"}  \
+              ${OPT_l:+-l} \
+              ${OPT_q:+-q} \
+              ${OPT_b:+-b} \
+              ${OPT_D:+-D} \
+              ${OPT_H:+-H} \
+              ${OPT_d:+-d "$OPT_d"}  \
+              ${OPT_R:+-R "$OPT_R"}  \
+              ${OPT_a:+-a "$OPT_a"}  \
+              ${OPT_t:+-t "$OPT_t"}  \
+              "$_dir"
+
+            (set -x; sleep 1)
+          done
+          return
+        fi
+
+        dir=${1:-.}
+        pn="$(_pn "$dir")"
+
+        if [[ -n ${OPT_b:-} ]];then
+          _pn="$(basename "$pn")"
+        else
+          _pn="_pn${pn//\//,,}"
+            # swap slashes with ,, to capture dir pathname in tar achive name
+        fi
+
+        if [[ -n ${OPT_H:-} ]];then
+            OPT_H=""
+        else
+            unset OPT_H
+        fi
+
+        if [[ -z $OPT_t ]];then
+            dayspertick=1
+            dpt_suff=
+        else
+            dayspertick=$OPT_t
+            dpt_suff=$OPT_t
+        fi
+
+        if [[ -n ${OPT_R:-} ]];then
+
+            : :rotate logs - rotate archive naming:log rotation:
+
+            [[ $OPT_R =~ ^[0-9]+$ ]] || {
+                echo "$FUNCNAME:ERROR: Was expecting: -R TICKS, but got: -R [$OPT_R]"  >&2
+                return 1;
+            }
+
+            rotation=$(( $(( $( date '+%s' ) / (24 * 3600 * $dayspertick) )) % $OPT_R ))
+                # ( Epoch seconds / (sec-per-day * $dayspertick) ) % $OPT_R
+        fi
+
+        arch_bn=${OPT_p:+${OPT_p}.}${OPT_H-$(hostnameshort).}"$_pn"${OPT_D:+.$(date '+%y%m%d%H%M')}${OPT_a:+.${OPT_a}}${dpt_suff:+.${dpt_suff}-dpt}${OPT_R:+.$rotation}.tar.gz
+
+        [[ -d ~/tmp ]] && par_dir_default=~/tmp || par_dir_default=/tmp
+
+        [[ -z ${OPT_d:-} ]] || {
+            OPT_d=${OPT_d%%/}
+            mkdir -p "$OPT_d"
+        }
+
+        archive="${OPT_d:-$par_dir_default}/$arch_bn"
+
+        if [[ -n $OPT_q ]];then
+            echo "$archive"
+            return
+        fi
+
+        if [[ -n ${OPT_v:-} ]];then
+            (
+                set -x
+                echo "$FUNCNAME: creating [$archive]"
+                sleep 4
+            ) >&2
+        fi
+
+        if tar -zcf "$archive" -C "$(dirname "$pn")" "$(basename $pn)" ;then
+            retval=0
+        else
+            retval=$?
+        fi
+
+        if [[ -n ${OPT_l:-} ]];then
+          ls -log "$archive"
+        else
+          echo "$archive"
+        fi
+
+        return $retval
+    )
+
+    : end '_tar_dir_()'
+}
+
+_rotationtag() {
+    : personal function, _func_ok2unset_
+
+    <<\____eohd
+    SYNOPSIS
+        ourname -R TICKS [-t DAYS_PER_TICK]
+
+    DESCRIPTION
+        ( % TICK ). Default TICK length is 1 day.
+        -R 3 => tag cycles through { 0,1,2 }.
+
+____eohd
+    (
+        set -eu
+
+        opt_true=1 OPTIND=1
+         # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+        local OPT_R= OPT_t=
+        while getopts R:t: opt_char
+        do
+           # save info in an "OPT_*" env var.
+           test "$opt_char" != \? && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+             { echo $FUNCNAME:getopts:ERROR: bad option \? >&2; return 1; }
+        done
+        shift $(( $OPTIND -1 ))
+        unset opt_true opt_char
+
+        dayspertick=${OPT_t:-1}
+
+        if [[ -n ${OPT_R:-} ]];then
+
+            : :rotate logs - rotate archive naming:log rotation:
+
+            [[ $OPT_R =~ ^[0-9]+$ ]] || {
+                echo "$FUNCNAME:ERROR: Was expecting: -R INTEGER_DAYS, but got: -R [$OPT_R]"  >&2
+                return 1;
+            }
+
+            rotation=$(( $(( $( date '+%s' ) / (24 * 3600 * $dayspertick) )) % $OPT_R ))
+                # ( Epoch seconds / (sec-per-day * $dayspertick) ) % $OPT_R
+            echo $rotation
+            return
+        else
+            echo "$FUNCNAME:ERROR: Was expecting: -R TICKS."  >&2
+            return 1 
+        fi
+    )
+
+    return
+    : end: '_rotationtag()'
+}
+
+_cygpath_w() {
+  : --------------------------------------------------------------------
+  : Synopsis: Return windows pathname for 1st CLI arg
+  : --------------------------------------------------------------------
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : may return a non absolute path
+  (
+  set -eu
+  local pn=$1
+  if _isunixpathname "$pn";then
+    cygpath -w "$pn"
+  else
+    echo "$pn"
+  fi
+  )
+}
+
+_cygpath_u()
+{
+  : --------------------------------------------------------------------
+  : Synopsis: Return unix pathname for 1st CLI arg
+  : --------------------------------------------------------------------
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : may return a non absolute path
+  (
+  set -eu
+  local pn=$1
+  if _iswinpathname "$pn";then
+    cygpath -u "$pn"
+  else
+    echo "$pn"
+  fi
+  )
+}
+
+_iswinpathname()
+{
+  : --------------------------------------------------------------------
+  : Synopsis: Is 1st CLI arg a windows pathname?
+  : --------------------------------------------------------------------
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : a pathname which should be converted if used in unix
+
+  local pn=$1
+  [[ $pn =~ [\\:] ]] || return 1
+}
+
+_isunixpathname()
+{
+  : --------------------------------------------------------------------
+  : Synopsis: Is 1st CLI arg a unix pathname?
+  : --------------------------------------------------------------------
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : a pathname should be converted if used in windows
+
+  local pn=$1
+  [[ $pn =~ / ]] || return 1
+}
+
+_dir_filecounts() {
+  : --------------------------------------------------------------------
+  : Synopsis: Report combined file/dir count in each dir recursively
+  : --------------------------------------------------------------------
+  : recursive function, ie it calls self
+  # TBD: option (or default?) of counting only files,  not dirs
+
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  local d=$1
+  local f
+  local files=$(find "$d" -maxdepth 1 -mindepth 1)
+  echo "${d}:$(wc -l <<<"$files")"
+
+  echo "$files"|
+  while read -r f
+  do
+    [[ -d $f ]] && _dir_filecounts "${f#./}"
+  done
+}
+
+string2SafeFilename() {
+
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+<<\____eohd
+
+    filter: creates a safe file basename from STDIN, slashes converted to ",,"
+    TBD stringify control chars
+    Want a filename that passes the 'eval echo LITERALFILENAMEWITHNOQUOTES' test.
+
+____eohd
+
+    perl -e '
+
+        our $tmp .= do { local $/; <ARGV> };     # PBP p 213
+
+        $tmp =~ s/[\040\011]+/ /g;
+            # Squeeze whitespace.
+
+        chomp $tmp;
+
+        sub stringify {
+            # Fix one char at a time.
+            my $c = shift @_;
+            my $escaped = sprintf "O%03oO", ord($c);
+                # considered []{}<> instead of 'O' as a delim, but caused problems in
+                # HTML anchors
+            #print STDERR "ZZZ \\$c ... $escaped\n";
+
+            $tmp =~ s~\Q$c\E~$escaped~msg;
+                # global var
+        }
+
+          $tmp =~ s{/}{,,}msg;
+
+        # $tmp =~ s~;~=073=~g;          # ;
+        # $tmp =~ s~:~=072=~g;          # :         ( bad for NTFS )
+        # $tmp =~ s~&~=046=~g;          # &
+        # $tmp =~ s~\\~=134=~g;         # \
+        # $tmp =~ s{\|}{=174=}g;        # |
+        # $tmp =~ s{~}{=176=}g;         # ~
+        # $tmp =~ s~\042~=042=~g;       # "
+        # $tmp =~ s~!~=041=~g;          # !
+        # $tmp =~ s~>~=076=~g;          # >
+        # $tmp =~ s~<~=074=~g;          # <
+        # $tmp =~ s~050~=050=~g;        # (
+        # $tmp =~ s~051~=051=~g;        # )
+        # $tmp =~ s~133~=133=~g;        # [
+        # $tmp =~ s~135~=135=~g;        # ]
+        # $tmp =~ s~077~=077=~g;        # ?
+        # $tmp =~ s~052~=052=~g;        # *
+        # $tmp =~ s~140~=140=~g;        # back-tic
+        # $tmp =~ s~041~=041=~g;        # !
+        # $tmp =~ s~044~=044=~g;        # $
+
+        $tmp =~ s~\047~{047}~g;         # single-quote
+
+        foreach my $x ( qw{ ; : = + & \ | ~ " ! > < ( ) [ ] ? * ` ! $ } ) {
+          stringify($x)
+        }
+
+        #foreach $x ( qw{ | } ) {
+          #stringify($x);
+        #}
+
+        $tmp =~ s~\n~{015}~msg;
+        $tmp =~ s~ ~_~msg;
+
+        #$tmp =~ s/[\W]/_/msg;
+        #$tmp =~ s/([\000-\031])/stringify($1)/emsg; # does not work?
+
+        #$tmp =~ s/([\000-\031])/ord($1)/emsg;    # seems to work
+
+        # delete control chars ( ^L, ^M, ^J, ^I, <ESC> ... )
+        $tmp =~ s/([\000-\037\177])//msg;
+
+        print $tmp;
+    '
+    # end: string2SafeFilename
+}
+
+
+_dfc() {
+    : --------------------------------------------------------------------
+    : Synopsis: [identical to _dir_filecounts]
+    : --------------------------------------------------------------------
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    _dir_filecounts "$@"
+}
+
+_find_ig() {
+
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+    SYNOPSIS
+        Find files ignoring a default set defined by
+        some regexs in the bash array _ignore_find_regex_array
+        defined by sourcing a config file or files (search on 'source').
+
+    OPTIONS
+        -c FIND_CODE
+            To understand, search this function for FIND_CODE.
+
+        -M FIND_CODE2
+            To understand, search this function for FIND_CODE2.
+        -v
+            Invert regex -- "list ignores"; like 'egrep -v'.
+        -l
+            Include sym links. To understand, search this function for FILE_TYPE.
+
+    DESCRIPTION
+        Pretty confusing hack / needs rethinking / redsign!
+    
+        To grok, search for 
+            @
+    
+        ex 
+            ourname ~/bin ~/_bin -mtime +100 -prune -o
+                # Non "junk" below ~/bin ~/_bin under 100 days old.
+        ex
+            _fi ~ -regex '.*/\(Mail\|tmp\|\.git\|\.stack\|\.local\|\.cache\|mailcheck\|ringlead-products\|hbash\|\.gem\)' -prune -o
+                # Where regex matches a directory.
+
+____eohd
+
+    : See also "_all_my_code()".
+
+    (
+        set -eu
+        printzero=''
+
+        [[ -t 1 ]] || printzero=0
+
+        local opt_true=1 opt_char badOpt=
+        OPTIND=1
+
+        local OPT_v= OPT_l= OPT_c= OPT_M=
+        while getopts c:M:vl opt_char                               # no leading : => normal getopts error reporting
+        do
+            [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+            badOpt=1
+        done
+        shift $(( $OPTIND -1 ))
+
+        # If badOpt:  If in function return 1, else exit 1:
+        [[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
+
+        FIND_CODE=$OPT_c
+        FIND_CODE2=$OPT_M
+
+        if [[ -n $OPT_l ]];then
+            FILE_TYPE="( -type f -o -type l )"
+        else
+            FILE_TYPE="-type f"
+        fi
+
+        ## Set _ignore_find_regex_array[].
+
+        shopt -s nullglob # don't echo unmatched globs
+        source ${_t:-$_29t}/iBASHrc/svars/{localFileNamingConventions.[s]hinc,*/{localFileNamingConventions.[s]hinc,*/{localFileNamingConventions.[s]hinc,*/{localFileNamingConventions.[s]hinc,*/{localFileNamingConventions.[s]hinc,*/{localFileNamingConventions.[s]hinc,*/localFileNamingConventions.[s]hinc}}}}}}
+        shopt -u nullglob
+
+        ## find
+
+        if [[ -z $OPT_v ]];then
+            : Normal, ie not regex not negated.
+            : Default is to find all but the 'ignores'.
+
+            [[ -n ${_QUIET:-} ]] || set -x
+
+            find "${@:-.}" \
+                -regex ${_ignore_find_regex_array[0]} -prune -o \
+                -regex ${_ignore_find_regex_array[1]} -prune -o \
+                -regex ${_ignore_find_regex_array[2]} -prune -o \
+                -regex ${_ignore_find_regex_array[3]} -prune -o \
+                $FIND_CODE $FILE_TYPE $FIND_CODE2 -print${printzero:-}
+
+        else
+            : OPT_v is set. '-v => list the ignores'
+            
+            shift
+            [[ -n ${_QUIET:-} ]] || set -x
+
+            find "${@:-.}" \
+                \( \
+                    -regex ${_ignore_find_regex_array[0]} -o \
+                    -regex ${_ignore_find_regex_array[1]} -o \
+                    -regex ${_ignore_find_regex_array[2]} -o \
+                    -regex ${_ignore_find_regex_array[3]}    \
+                \) \
+                $FIND_CODE $FILE_TYPE  -print${printzero:-}
+        fi
+    )
+
+    return
+    : end '_find_ig()'
+}
+
+_fi() {
+    : --------------------------------------------------------------------
+    : Synopsis: [identical to _find_ig]
+    : --------------------------------------------------------------------
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    _find_ig "$@"
+}
+
+_toutf8() {
+  : --------------------------------------------------------------------
+  : Synopsis: filter: uses iconv to convert to utf8,
+  : discarding chars that can not be converted
+  : --------------------------------------------------------------------
+  : TBD: get this reviewed
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  mkdir -p ~/tmp
+  local tmpf=$(mktemp ~/tmp/$FUNCNAME.XXXXXXXXX)
+  cat - > $tmpf
+  local retval
+  #if iconv -f utf-8 -t utf-8 -c $tmpf ;then
+  if iconv          -t utf-8 -c $tmpf ;then
+    :  -c     When  this option is given, characters that cannot be converted are silently
+    :         discarded, instead of leading to a conversion error.
+  else
+    retval=$?
+    if [[ $retval = 1 ]];then
+      echo $FUNCNAME:WARNING:iconv returned 1 >&2
+    else
+      echo $FUNCNAME:ERROR:iconv returned $retval >&2
+      return $retval
+    fi
+  fi
+
+  rm -f $tmpf
+}
+
+_toascii() {
+    : --------------------------------------------------------------------
+    : Synopsis: filter: uses iconv to convert to ascii,
+    : discarding chars that can not be converted
+    : --------------------------------------------------------------------
+    : TBD: get this reviewed
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    mkdir -p ~/tmp
+    local tmpf=$(mktemp ~/tmp/$FUNCNAME.XXXXXXXXX)
+    cat - > $tmpf
+    local retval
+
+    : <<\____eohd
+    WARNING: still experimental.
+
+    'info iconv' seems disorganized or at least not ready for end users; might be ok for (kernal) developers.
+
+    Notice '-f utf-8' is missing; hoping that is better?
+
+    iconv is not always automatic, ie may have to do manually, as in:
+
+        iconv -f UTF-16LE -t ascii -c Workbook15.txt
+
+    For -t ascii//TRANSLIT
+        see:    http://stackoverflow.com/questions/8562354/remove-unicode-characters-from-textfiles-sed-other-bash-shell-methods
+        find /usr/share/info -type f|xargs zegrep -i translit
+            # Did not find anything for iconv!
+
+____eohd
+
+    if iconv          -t ascii//TRANSLIT       -c $tmpf ;then
+        :  -c     When  this option is given, characters that cannot be converted are silently
+        :         discarded, instead of leading to a conversion error.
+    else
+        retval=$?
+        if [[ $retval = 1 ]];then
+            echo $FUNCNAME:WARNING:iconv returned 1 >&2
+        else
+            echo $FUNCNAME:ERROR:iconv returned $retval >&2
+            return $retval
+        fi
+    fi
+
+    rm -f $tmpf
+    # end: _toascii
+}
+_2txt() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    _toascii "$@"
+}
+_2plain() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    _toascii "$@"
+}
+_2ascii() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    _toascii "$@"
+}
+
+_utf8()
+{
+  : --------------------------------------------------------------------
+  : Synopsis: filter: uses iconv to convert utf8 to ascii,
+  : discarding chars that can not be converted
+  : Deprecated because of bad name.
+  : --------------------------------------------------------------------
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  mkdir -p ~/tmp
+  local tmpf=$(mktemp ~/tmp/$FUNCNAME.XXXXXXXXX)
+  cat - > $tmpf
+  local retval
+  if iconv -f utf-8 -t ${1:-ascii//TRANSLIT} -c $tmpf ;then
+    :  -c     When  this option is given, characters that cannot be converted are silently
+    :         discarded, instead of leading to a conversion error.
+    : --http://stackoverflow.com/questions/8562354/remove-unicode-characters-from-textfiles-sed-other-bash-shell-methods
+  else
+    retval=$?
+    if [[ $retval = 1 ]];then
+      echo $FUNCNAME:WARNING:iconv returned 1 >&2
+    else
+      echo $FUNCNAME:ERROR:iconv returned $retval >&2
+      return $retval
+    fi
+  fi
+
+  rm -f $tmpf
+}
+
+_iconv()
+{
+  : --------------------------------------------------------------------
+  : Synopsis: [identical to _utf8]
+  : Deprecated because of bad name.
+  : --------------------------------------------------------------------
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  _utf8 ;
+}
+
+mg () {
+    : --------------------------------------------------------------------
+    : Synopsis: filter to prepend a margin, default is 4 spaces
+    : --------------------------------------------------------------------
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    # does not really belong in fileutils-misc.shinc since it is more of a text util, move it a text util library exists
+
+    perl -ne '
+        BEGIN {
+            $margin = shift;
+            ( $margin_unsigned = $margin ) =~ s/^-//;
+        }
+
+        if ($margin >0) {
+
+            push (@lines, sprintf "%s%s"," "x${margin},$_);
+                # want to defer above formated output for case where we
+                # are reading STDIN from keyboard
+        }
+        else {
+
+            my $line;
+            chomp ($line = $_);
+
+            push (@lines, sprintf "%s%s\n", $line, " "x$margin_unsigned);
+        }
+
+        END { print @lines; }
+
+    ' -- ${1:-4}
+
+    return $?
+
+    : end 'mg()'
+}
+_mg() {
+    : --------------------------------------------------------------------
+    : Synopsis: [identical to mg]
+    : --------------------------------------------------------------------
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    mg "$@"
+}
+
+_is_basename() {
+
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : safety check for recursive dir removal:rm TREE
+  : leading ./ removed then chk for empty stg, or . or .. or any "/"
+
+  # older bash has a regex bug:
+  #   $ bash --version
+  #   GNU bash, version 3.2.25(1)-release (i386-redhat-linux-gnu)
+  #   --snip
+  #   $ [[ ab =~ ^\.\.?$ ]] && date   # bug
+  #   Sat Apr 19 10:19:22 CDT 2014
+
+  (
+  set -u
+  local file=$1
+  file=${1#./}
+  if [[ $file =~ / ]];then
+    return 1
+  elif [[ $file == .. ]];then
+    return 1
+  elif [[ $file == .  ]];then
+    return 1
+  elif [[ -z $file ]];then
+    return 1
+  else
+    return 0
+  fi
+  )
+}
+
+
+pb() {
+    : --------------------------------------------------------------------
+    : Synopsis: paste /append/ to 'pastebin' log file, with dated
+    : header for each append, many additional options
+    : --------------------------------------------------------------------
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    (
+    <<\____eohd
+
+    New paste bin file weekly, also sym link: ~/t/pb
+
+    As a rule: always append, always prepend a date header for each append.
+
+    $FUNCNAME -c                    cat paste-bin
+    $FUNCNAME -l                    less paste-bin file
+    $FUNCNAME -5                    tail -5 paste-bin
+    $FUNCNAME +5                    head -5 paste-bin
+    seq 1000 \| $FUNCNAME +100      append 1st 100 lines
+    seq 1000 \| $FUNCNAME -100      append last 100 lines
+    $FUNCNAME -gc                   append windows clip board to paste-bin
+    $FUNCNAME -pc                   copy paste-bin to clipboard
+    $FUNCNAME                       cat \>\> paste-bin
+    $FUNCNAME -r                    use readline\; get 1 line, then append to paste-bin
+    $FUNCNAME -e                    edit paste-bin
+    $FUNCNAME -n                    rename current paste-bin, new one started
+    $FUNCNAME pathname              append contents of pathname
+    date\|$FUNCNAME                 append to paste-bin, and write to STDOUT
+    date\|$FUNCNAME -q              append to paste-bin, but w/o tee to STDOUT
+    $FUNCNAME \> foo                write paste-bin to foo
+    $FUNCNAME -w                    ls paste-bin file
+____eohd
+
+    local pbdir=${pbdir:-~/pb}
+    [[ -d $pbdir ]] || mkdir -p $pbdir
+
+    local tmpf=$pbdir/$(date --date "last sunday"  +%F).$FUNCNAME  # new filename weekly
+
+    rm -f ~/tmp/pb
+    command ln -Tsf $tmpf ~/tmp/pb
+
+    : mv - backup and then start a fresh file
+    if [[ $1 = -n && $# = 1 ]] ;then
+      local oldpb=$(mktemp $tmpf.XXXX)
+      chmod og+r $oldpb
+      (set -x;command mv $tmpf -f $oldpb)
+      return 0
+    fi
+
+    if [[ $1 = -c && $# = 1 ]] ;then
+      # cat $tmpf
+      [[ -s $tmpf ]] && cat $tmpf || echo $FUNCNAME: $tmpf empty or does not exist >&2
+      return
+    fi
+
+    if [[ $1 = -w && $# = 1 ]] ;then
+      # ls $tmpf
+      [[ -s $tmpf ]] && ls -log $tmpf || echo $FUNCNAME: $tmpf empty or does not exist >&2
+      return
+    elif [[ $1 = -l && $# = 1 ]] ;then
+      less +G $tmpf
+      return
+    fi
+
+    local header="### $FUNCNAME on $(hostname) at $(date)"
+
+    # head or tail from pipe
+    if [[ ! -t 0 ]] && [[ $1 =~ [-+][0-9]+ ]];then
+      # STDIN not a terminal: input from pipe, or redirected from file
+
+      if [[ $1 =~ [+][0-9]+ ]];then
+        {
+        echo -e "\n$header"
+          # leading \n since last line may not have a line terminator
+        head -${1#+}
+        } >> $tmpf
+        return
+      else
+        {
+        echo -e "\n$header"
+          # leading \n since last line may not have a line terminator
+        tail $1
+        } >> $tmpf
+        return
+      fi
+
+    fi
+
+    # head or tail
+    if [[ $1 =~ -[0-9]+ ]];then
+      tail $1 $tmpf
+      return
+    elif [[ $1 =~ [+][0-9]+ ]];then
+      head -${1#+} $tmpf
+      return
+    fi
+
+    # windows cygwin getclip or putclip
+    if [[ $1 = -gc ]] ; then
+      {
+      echo "$header"
+      getclip
+      } >> $tmpf
+      return
+    elif [[ $1 = -pc ]] ; then
+      putclip < $tmpf
+      (set -x;getclip |wc -l )
+      return
+    fi
+
+    # append 1 line
+    if [[ $1 = -r ]];then
+      read -e -p '> ' line
+      { echo "$header"
+        echo "$line"
+      } >> $tmpf
+      return
+    fi
+
+    local tee=1
+    if [[ $1 = -q && $# = 1 ]];then
+      shift
+      tee=""
+    fi
+
+    if [[ ! -t 0 ]];then
+      # STDIN not a terminal: input from pipe, or redirected from file
+      echo -e "\n$header" >> $tmpf
+        # leading \n since last line may not have a line terminator
+      if [[ -t 1 && -n $tee ]];then
+        : STDOUT is terminal and tee wanted
+        tee -a $tmpf
+      elif [[ -t 1 ]];then
+        : tee not wanted
+        cat >> $tmpf
+      else
+        : output to pipe or redirected
+        tee -a $tmpf
+      fi
+      return
+    elif [[ $# = 0 && -t 0 ]];then
+      # interactive STDIN, no need to tee
+      echo -e "\n$header" >> $tmpf
+      cat - >> $tmpf
+      return
+    elif [[ $# = 1 && $1 = -e ]];then
+      $EDITOR $tmpf
+      return
+    elif [[ $# = 1 && -s $1 ]];then
+      # append contents of file $1, no need to tee
+      echo "$header" >> $tmpf
+      cat "$1" >> $tmpf
+      return
+    else
+      # append args to file
+      echo -e "\n$header" >> $tmpf
+      (set -x; echo "$*"  >> $tmpf ; : appended to $tmpf)
+    fi
+    )
+
+    : 'end pb()'
+}
+
+bull() {
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : --------------------------------------------------------------------
+  : Synopsis: For bulleted lists, pass in col num that text /after bullet/ starts in.
+  : Use this in vim.  2nd arg /optional/ for width.
+  : 1st col of words on 2nd and subseq. lines must start indented further rgt than line 1.
+  : --------------------------------------------------------------------
+  (
+  set -u
+  par p$[$1 - 1]dh ${2:-}
+  )
+
+  #Ex
+  #  par p6dh
+  #    # (bullet text starts in col 7) A blank line must be between
+  #    # each bullet For bulleted list; col 1-6 include leading
+  #    # spaces, bullet char and 1 trailing space.
+}
+
+_bull()
+{
+  : --------------------------------------------------------------------
+  : Synopsis: [identical to bull]
+  : --------------------------------------------------------------------
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : will be placed in commands dir, hence the leading underscore
+  bull "$@"
+}
+
+_articles_wget()
+{
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : --------------------------------------------------------------------
+  : Synopsis: STDIN is list of URLs to web articles /where u want the text thereof/, 1 per line,
+  : created for surfing many dice job links at a time
+  : --------------------------------------------------------------------
+
+  tr \\n \\000|
+    xargs -0 bash -c \
+     'for f;do
+        echo "#=-#####-=#";
+        (
+        set -x
+        wget ${_wget_user:+--user="$_wget_user"} ${_wget_password:+--password="$_wget_password"} --no-check-certificate -O - "$f"|
+        lynx -dump -stdin|_cats
+        )
+        echo
+      done'  leftscript
+}
+_twget()
+{
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : --------------------------------------------------------------------
+  : Synopsis: [identical w/_articles_wget]
+  : --------------------------------------------------------------------
+  : _func_ok2unset_  STDIN list of URLs to web articles /where u want the text thereof/, 1 per line, created for surfing many dice job links at a time
+  _articles_wget
+}
+_wgetURLsOnSTDIN()
+{
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : --------------------------------------------------------------------
+  : Synopsis: [identical w/_articles_wget]
+  : --------------------------------------------------------------------
+  : _func_ok2unset_  STDIN list of URLs to web articles /where u want the text thereof/, 1 per line, created for surfing many dice job links at a time
+  _articles_wget
+}
+
+_md5sum_symlink() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    : --------------------------------------------------------------------
+    : SYNOPSIS: Use output of readlink SYMLINKPATHNAME, to make
+    : md5sum for each symbolic link argument.
+    : USEDBY: filescontents_stable
+    : --------------------------------------------------------------------
+
+    (
+        set -ue
+        local allok=1
+        for file ;do
+            if [[ ! -L $file  ]];then
+                allok=""
+                echo "$FUNCNAME:ERROR: [$file] not a symbolic link, skipping" >&2
+                continue
+            fi
+            readlink=$(readlink "$file")
+            md5sum=$( set -- $(md5sum<<<"$readlink") ; echo $1)
+            echo "$FUNCNAME: $md5sum $file"
+
+        done
+        [[ $allok == 1 ]] && return 0 || return 1
+    )
+
+    : :end '_md5sum_symlink()'
+}
+
+_pr() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+
+    DESCRIPTION
+        Assume args are pathnames to text files. For each file, prepend
+        hostname & ls, then zcat; enclosing in text content in  block.
+
+    SYNOPSIS
+        ourname [-o "<OPTION [OPTION ]...>"] PATHNAME...
+
+    OPTIONS
+        
+        lsskip
+        hostnameskip
+        curlyskip
+        xtraceskip
+
+        Above literals may be in a space delimited list as a single argument to
+        the -o.
+
+____eohd
+
+    local w lsskip= hostnameskip= curlyskip= xtraceskip=
+
+    if [[ ${1:-} == -o ]];then
+        local options
+        options=$2
+        shift 2
+
+        for w in $options;do
+            case $w in
+                lsskip)
+                    lsskip=1
+                ;;
+                hostnameskip)
+                    hostnameskip=1
+                ;;
+                curlyskip)
+                    curlyskip=1
+                ;;
+                xtraceskip)
+                    xtraceskip=1
+                ;;
+                *)
+                    echo "$FUNCNAME:WARNING: Ignoring option [$2]" >&2
+                ;;
+            esac
+        done
+    fi
+
+    (( $# > 0 )) || { echo "$FUNCNAME: No pathname arguments/nothing to to!" >&2; return 1; }
+
+    local f code
+    for f;do
+
+        if [[ -s $f ]];then
+
+            _pathname_canonical_filereport ${xtraceskip:+-X} ${hostnameskip:+-H} ${lsskip:+-L} ${curlyskip:+-B} "$f"
+
+            echo
+        else
+            echo "$FUNCNAME:WARNING:skipping [$f] because it is empty or non existent.\n"
+            echo
+        fi
+
+    done 2>&1
+
+    : end: '_pr()'
+}
+
+_pathname_canonical_filereport() {
+
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+    SYNOPSIS
+        ourname [OPTIONS] FILE...
+
+    DESCRIPTION
+        Display FILE's hostname, ls of canonical pathname, and 'zcat' the FILE inside "curly" block.
+
+    OPTIONS
+        -B
+            Skip curly bracketing of output.
+        -H
+            Skip hostname display.
+        -X
+            Turn bash xtrace (debug echo) off.
+        -L
+            Skip ls.
+        -C
+            Skip zcat of file.
+            Filecontent not shown, assuming no "-c" is present.
+        -c
+            Use cat instead of zcat.
+
+        -h HEADER
+
+        -f FOOTER
+
+    USED BY
+        _show_file_as_text == _shof
+        _pr
+____eohd
+
+    # ==================================================
+    # parse commandline switches
+    # ==================================================
+    local opt_true=1 opt_char= badOpt=
+    OPTIND=1
+      # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+    local OPT_X= OPT_H= OPT_L= OPT_C= OPT_B= OPT_c= OPT_d= OPT_h= OPT_f= OPT_P=
+    while getopts XHLCBcdh:f:P opt_char                               # no leading : => normal getopts error reporting
+    do
+        # save info in an "OPT_*" env var.
+        [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+            badOpt=1
+    done
+    shift $(( $OPTIND -1 ))
+
+    # If badOpt:  If in function return 1, else exit 1:
+    [[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
+
+    local xtraceskip= hostnameskip= lsskip= zcatskip= brackets_skip= use_cat= NOcanonicalPath_=
+
+    [[ -n $OPT_c ]] && OPT_C=1 || :
+        : OPT_c overides OPT_C.
+
+    [[ -z $OPT_X ]] || xtraceskip=1
+    [[ -z $OPT_H ]] || hostnameskip=1
+    [[ -z $OPT_L ]] || lsskip=1
+    [[ -z $OPT_C ]] || zcatskip=1
+    [[ -z $OPT_c ]] || use_cat=1
+    [[ -z $OPT_B ]] || brackets_skip=1
+    [[ -z $OPT_P ]] || NOcanonicalPath_=1
+
+    # main
+
+    (( $# > 0 )) || { echo "$FUNCNAME: No pathname arguments/nothing to to!" >&2; return 1; }
+
+    local f pn_or_bn code
+    for f;do
+
+        f=$(canonicalPath_ "$f") || continue
+
+        if [[ -n $NOcanonicalPath_ ]]; then
+            pn_or_bn=$(basename "$f")
+        else
+            pn_or_bn=$f
+        fi
+                                                code='('
+
+        [[ -n $xtraceskip ]]                 || code+='set -x;'
+              : -X
+
+        [[ -z $OPT_d ]]                      || code+='date;'
+        [[ -n $hostnameskip ]]               || code+='hostname;'
+              : -H
+
+       #[[ -n $lsskip ]]                     || code+='ls -og --time-style=long-iso  "$f";'
+        [[ -n $lsskip ]]                     || code+='ls -l --time-style=long-iso  "$f";'
+              : -L
+
+        # [[ -z $xtraceskip ]]                 || code+='echo "$f";'
+        #       : -X
+        #     : 'With xtrace on [echo "$f"] not needed.'
+
+        [[ -n $zcatskip ]]                   || code+='zcat -f "$f";'
+              : -C switch NOT present, ie the default.
+
+        [[ -z $use_cat ]]                    || code+='cat "$f";'
+              : -c
+
+                                                code+=')'
+        [[ -z $OPT_h ]] || eval echo -ne \""$OPT_h"\"
+              : '$OPT_h is Leading Header'
+
+        [[ -n $brackets_skip ]] || echo ": {{{ $pn_or_bn" 2>&1
+
+        ## core piece:
+        eval $code
+
+        [[ -n $brackets_skip ]] || echo ": }}}  $pn_or_bn" 2>&1
+
+        [[ -z $OPT_f ]] || eval echo -ne \""$OPT_f"\"
+
+    done
+    return
+
+    : end '_pathname_canonical_filereport()'
+}
+
+_pathname_sort_by_basename() {
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : --------------------------------------------------------------------
+  : Synopsis: Filters as name indicates.
+  : --------------------------------------------------------------------
+  perl -ne 'm{(.*/)(.*)} && do {chomp $_;print "${2}-mYDlimXyZ-$_\n"; } '|
+  sort |sed -e 's/^.*-mYDlimXyZ-//'
+  : perl above prepends basename so can sort on that. The sed removes basename.
+}
+
+# TBD: not really a file util
+_hostname_short () {
+    # --------------------------------------------------------------------
+    # SYNOPSIS: echo hostname, without DNS domain
+    # --------------------------------------------------------------------
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    local out
+    if out=$(uname -n); then
+        # out=${HOSTNAME:-${COMPUTERNAME:-$(
+        #     exec 2>/dev/null;hostname || uname -n || exit 1)}}; then
+
+        echo ${out%%.*};
+    else
+        echo $FUNCNAME:ERROR: could not determine hostname >&2;
+        return 1;
+    fi
+}
+
+hostnameshort() {
+  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  _hostname_short "$@"
+}
+
+2v() {
+    : personal provincial
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    : <<\____eohd
+    DESCRIPTION
+        "to vim" -- pass a pathname to vim for edit /this is default/ or read /pass in a literal r as 1st arg/
+        overwrites file: $source_this to be sourced later by vim
+
+    SYNOPSIS
+        ourname            # With no args a temp file is created
+        ourname < FILE     # A temp file is created, probably ~/tmp/2v.STDIN...
+        ourname [-i YOUR_DESCRIPTION] FILE_PATHNAME
+
+    OPTIONS:
+        -c                    Copy FILE_PATHNAME to temp file preserving entire pathname info in basename.
+        -i COMMENT            COMMENT shows up in tmpfile name passed to vim
+        -r                    Include/import a file via ":r TMPFILE" command instead of ":e  TMPFILE"
+        -w                    List "2v" files.
+        -t                    If reading from STDIN, act like 'cat'; in addition to creating a temp file for vim.
+        -d DIR                Only works with '< FILE'. DIR directory pathname (w/o basename) for new tempfile to edit.
+
+    HARDCODED: File pathname $source_this set in this sub.  You make a vim "leader" to source file: $source_this
+               hint:       :/source_this=
+____eohd
+
+    (
+        set -eu
+        local opt_true=1 opt_char badOpt=
+        OPTIND=1
+            # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+        local OPT_r= OPT_i= OPT_w= OPT_c= OPT_t= OPT_d=
+        while getopts cwri:td: opt_char                               # no leading : => normal getopts error reporting
+        do
+            # save info in an "OPT_*" env var.
+            [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+                badOpt=1
+        done
+        shift $(( $OPTIND -1 ))
+
+        [[ -z $badOpt ]] || { : help; return 1 ; }
+
+        escape_pn_for_vim_cmd() {
+            local pn=$1
+            pn="$(_pn "$pn")"
+            pn=${pn//%/\\%}
+                : escape % chars
+            pn=${pn// /\\ }
+                : escape spaces
+            pn=${pn//#/\\#}
+                : escape poundsigns
+
+            echo $pn
+        }
+
+        if [[ -n $OPT_w ]];then
+            : 'List "2v" files.'
+            : Maintenance: code repeats later.
+            local parPath
+            parPath=$(_getMyTmpDir)
+            ls -log $( set -x;find $parPath -maxdepth 1 -name "$FUNCNAME.STDIN*" -mtime -2 )
+            return
+        fi
+
+        local user=$(_getUserName)
+        local parentdir=${HOME_ALT:-~}/tmp
+            # to support use 'root''s use of $HOME_ALT
+        mkdir -p $parentdir
+        local source_this=$parentdir/${FUNCNAME}_source_this.$user
+            # Note .$user added to avoid  permission problems.
+
+        if   [[ -n $OPT_r ]];then
+            vim_cmd=r
+        elif [[ ${1:-} = e ]];then
+            vim_cmd=e
+            shift
+        else
+            vim_cmd=e
+        fi
+
+        if [[ -n $OPT_c ]];then
+            if [[ -e ${1:-} ]];then
+                set -- "$(ff -V "$1")"
+            else
+                echo "$FUNCNAME: ERROR: [${1:-}] does not exist." >&2
+                return 1
+            fi
+        fi
+
+        if [[ -t 0 || ( $# == 1 && -f $1 ) ]] ; then
+            : Either not in a redirect or a pipe.
+            : Or in a pipe, but user supplied a file as only non switch arg.
+
+            file4editor=${1:-}
+            if [[ $# == 0 ]];then
+                : STDIN from keyboard. Create a tmp file.
+                file4editor=$(ff ${OPT_i:+-i $OPT_i} -nE)
+            elif [[ ! -e "$@" ]] ;then
+                (set -x; touch "$@";chmod a+x "$@";)
+            fi
+
+            : Most common case.
+            
+            echo $vim_cmd "$(escape_pn_for_vim_cmd "${file4editor}")" |(set -x;tee $source_this; : less_ "$file4editor")
+
+        elif [[ ! -t 0 ]];then
+            : In a redirect or pipe. STDIN should have the file contents
+            local tmpf
+            local parPath
+
+            if [[ -n $OPT_d ]];then
+
+                [[ -d $OPT_d ]] || {
+                    echo "$FUNCNAME:ERROR: [$OPT_d] is not a dir." >&2
+                    return 1
+                }
+
+                parPath=$OPT_d
+            else
+                parPath=$(_getMyTmpDir)
+            fi
+
+            tmpf=$(mktemp $parPath/$FUNCNAME.STDIN${OPT_i:+.${OPT_i}}.$(date "+%a%b%0e.%H%M").XXX)
+            if [[ -z $OPT_t ]];then
+                cat > $tmpf
+            else
+                tee $tmpf
+            fi
+            (
+                set -x
+                echo $vim_cmd "$tmpf" |tee $source_this
+                : less_ "$tmpf"
+            )
+        fi
+    )
+    : end: '2v()'
+}
+
+_latestfile() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    <<\____eohd
+    :yf:youngest file:latest file:recent file
+
+    SYNOPSIS
+        ourname [DIR [FIND_PREDICATE_ARGS]]
+        ourname 
+            # DIR defaults to "."
+
+    DESCRIPTION
+        Runs find with "-maxdepth 1" on a single directory. Lists youngest file.
+
+____eohd
+
+    local _ourname=$FUNCNAME
+    if [[ $1 == -regex ]];then
+        local regex=$2
+        shift 2
+    fi
+
+    if (( $# > 0 ));then
+        dir=$1
+        shift
+    else
+        dir=.
+    fi
+
+    local find_script=$(mkdir -p ~/tmp && mktemp ~/tmp/$FUNCNAME.find.XXXX)
+
+    cat <<\____eohd > $find_script
+        find "$dir" -maxdepth 1 "$@" -not -type d -not -name "${_ourname}*" -not -name "*.sw[op]" -print0
+____eohd
+
+    if [[ -n ${regex:-} ]];then
+        sed -i -e "s~-print0~-regex \"$regex\" -print0~" $find_script
+    fi
+
+    (
+        set -e
+        local out
+        set -o pipefail
+        out=$(source $find_script|
+            xargs -0 --no-run-if-empty ls -rtd|
+            tail -1
+            rm -f $find_script
+        )
+
+        if [[ -e $out ]];then
+            echo "$out"
+        elif [[ -z $out ]];then
+            echo "$FUNCNAME:ERROR:No eligible non dirs found." >&2
+            return 1
+        else
+            echo "$FUNCNAME:ERROR:Got [$out] which is not in filesystem." >&2
+            return 1
+        fi
+    )
+    return
+
+    : end '_latestfile()'
+}
+
+_ls_sym_link_targets() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    : <<\____eohd
+     readlink -e "$pn" # -e ==> canonicalize by following every symlink in every component of the given name recursively, all components must exist
+    -:symbolic link target:target:sym link find:find sym link targetsi:find symbolic links:_ls_sym_link_targets:_llt
+____eohd
+    nice -n 19 find "${@:-.}" -type l -print0 |nice -n 19 xargs --null --no-run-if-empty bash -c '
+        for pn;do
+            # echo debug: $pn >&2
+            dest=$(nice -n 19 readlink -e "$pn")
+            [[ -e $dest ]] || continue
+            : echo "$pn -> $dest"
+            echo "$dest <- $pn"
+        done
+    ' leftscript|
+    nice -n 19 sort
+}
+
+_mhstore() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+
+    SYNOPSIS
+        $FUNCNAME [-f] [-d DESTDIR] MAILFILE
+
+    OPTIONS
+        -f              Forces/chmod +w on files in attachments dir.
+        -l              List recent files in attachment dir at end.
+
+    NOTES
+
+        Non optimal workaround, depends on nmh.
+        Keep searching google for "Linux commandline mime tool".
+        Resets $HOME so default mhprofile ignored?
+
+____eohd
+
+    (
+
+        # ==================================================
+        # parse commandline switches
+        # ==================================================
+        local opt_true=1 opt_char= badOpt=
+        OPTIND=1
+          # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+        local OPT_f= OPT_d= OPT_l=
+        while getopts fld: opt_char                               # no leading : => normal getopts error reporting
+        do
+            # save info in an "OPT_*" env var.
+            [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+                badOpt=1
+        done
+        shift $(( $OPTIND -1 ))
+
+        # If badOpt:  If in function return 1, else exit 1:
+        [[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
+
+        unset opt_true opt_char badOpt
+
+        set -eu
+        if [[ -n $OPT_d ]];then
+            attachments_dir=$OPT_d
+        elif [[ -n ${_mhstore_dir:-} ]];then
+            echo "\$attachments_dir: [$_mhstore_dir] (from env var: \$_mhstore_dir)"
+            attachments_dir="$_mhstore_dir"
+        else
+            attachments_dir=./mh
+            echo $ourname: attachments_dir defaulting to: $attachments_dir
+            echo
+        fi >&2
+
+        [[ -s "$1" ]] || {
+            echo "$FUNCNAME: ERROR: [$1] not substantial." >&2
+            return 1
+        }
+
+        attachments_dir="$(canPath "$attachments_dir")"
+
+        if [[ -n $OPT_f && -d "$attachments_dir" ]];then
+            (set -x;find "$attachments_dir" -maxdepth 1 -type f -exec chmod +w {} \;) || return 1
+        fi
+
+        mkdir -p ~/tmp "$attachments_dir"
+
+        TMPD=$(mktemp -d ~/tmp/$FUNCNAME.XXX)
+        mkdir $TMPD/Mail
+
+        perl -ne '
+            if (m{^nmh-storage:}) {
+                print "mhn-storage: '"$attachments_dir"'\n";
+            }
+            else {
+                print;
+            }
+        ' ~/.mh_profile > $TMPD/.mh_profile
+            # Mysterious: yes the above perl is needed.
+
+        for mf;do
+
+            mailfile=$(canPath "$mf")
+
+            (
+                # Yes the cd below is needed.
+                cd "$attachments_dir"
+                    # Attachments saved in this dir.
+
+                ### MAIN STEP:
+                ( set -x;: \$PWD: $PWD; HOME=$TMPD mhstore -auto -file "$mailfile" )
+
+                #HOME=$TMPD mhstore -auto ${1:+-file "$@"}
+                    # Not practical to support lack of MAILFILE on commandline.
+
+                local attach_files=$(mktemp ~/tmp/$FUNCNAME.att_files.XXX)
+                    # This file not deleted.
+                echo
+
+                if [[ -n $OPT_l ]];then
+                    (set -x;find "$attachments_dir" -type f -mmin -15 -print0 |tee $attach_files|xargs -0 --no-run-if-empty ls -logrth)
+                fi
+            )
+        done
+
+        rm -f $TMPD/.mh_profile
+        rmdir $TMPD/Mail $TMPD
+    )
+
+    : end '_mhstore()'
+}
+
+bupn() {
+  : : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+  : --------------------------------------------------------------------
+  : Synopsis: Snapshot, ie copy, a file to tempdir, converting pathname to
+  : long basename.  Handy in windows for log files, when want to look but
+  : not lock the file.
+  : --------------------------------------------------------------------
+  : -V ................ non verbose, also echos filename to STDOUT
+  : Compare w/bcp. Unlike bcp $FUNCNAME does not depend on GNU cp.
+
+  local verbose destdir
+
+  (
+  set -eu
+  if [[ $1 = -V ]];then
+    shift
+  else
+    verbose=1
+  fi
+
+  [[ -d ~/tmp ]] && destdir=~/tmp || destdir=/tmp
+
+  mkdir -p $destdir
+
+  for f ; do
+    pn="$(_pn "$f")"
+
+    _pn="$destdir/_pn${pn//\//,,}"
+    _pn=${_pn// /_}
+
+    destfile=$(mktemp $_pn.XXXX)
+
+    #TBD: test for proper FAIL in case where cp results in a full filesystem
+    (
+    [[ -n ${verbose:-} ]] && set -x || :
+    command cp -f "$pn" "$destfile"
+    ) || return 1
+
+    [[ -z ${verbose:-} ]] && echo "$destfile" || :
+
+  done
+  )
+  # end: bupn()
+}
+
+_Tar() {
+    : : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+    SYNOPSIS
+
+    DESCRIPTION
+        tars w/excludes from $_t/tar--exclude.config.shinc
+        You have to use dash in front of all tar switches because long exclude options are prepended.
+        careful _tar /lower case/ would be seen as a bash auto complete function, on cygwin see functions in /etc/bash_completion.d/
+
+____eohd
+
+    (
+        set -u
+        local tar_excludes_2eval_v0
+        our_args=("$@")
+
+        source $(
+            find $_t/ -name tar--exclude.config.shinc|sort|grep . || echo /dev/null
+                # To set tar_excludes_2eval_v0.
+        )
+
+        if  [[ ! -n ${tar_excludes_2eval_v0:-} ]];then
+            echo $FUNCNAME:ERROR: tried to set tar excludes, but could not.  See find command in this function. >&2
+            return 1
+        fi
+
+        source ${_lib:-$_29lib}/requote_args_using_xtrace.shinc
+
+        todo=$(requote_args_using_xtrace "${our_args[@]}")
+
+        set -x
+        eval tar $tar_excludes_2eval_v0 $todo
+    )
+    return
+
+    : end: '_Tar()'
+}
+
+_tar_xclu() {
+    : : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+    DESCRIPTION
+
+    Tar wrapper which inserts a list of --exclude lines taken from 
+        find ${_t:-${_29team:-OOPs}}/for -name tar--exclude-cat.config
+    files.
+
+    Must use dash in front of all tar switches because long exclude options are prepended.
+
+____eohd
+
+    (
+        set -ue
+        tar_script=$(     mktemp ~/tmp/$FUNCNAME.XXX)
+        excludes_stanza=$(mktemp ~/tmp/$FUNCNAME.excludes.XXX)
+
+        to_cat=$( find ${_t:-${_29team:-OOPs}}/for -name tar--exclude-cat.config )
+
+        [[ -n $to_cat ]] || { 
+            echo "$FUNCNAME: Did not find tar--exclude-cat.config file(s)." >&2
+            return 1
+        }
+
+        for cat_excludes_code in $to_cat; do $cat_excludes_code;done > $excludes_stanza
+
+        [[ -s $excludes_stanza ]] || { 
+            echo "$FUNCNAME: excludes_stanza [$excludes_stanza] is missing or empty." >&2
+            return 1
+        }
+
+        {
+            echo '#!/bin/bash'
+            echo 'set -x'
+            echo 'tar \'
+            cat $excludes_stanza
+            echo ' "$@"'
+        }  > $tar_script
+
+        chmod +x $tar_script
+
+        set -x
+        $tar_script "$@"
+
+        rm -f $tar_script $excludes_stanza
+    )
+    return
+
+    : end: '_tar_xclu()'
+}
+
+cpss() {
+    : : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    : <<\____eohd
+    Same-dir or original dir backup/"snapshot" file. 'cpss yo.txt' results in:  yo,v01.txt.
+
+    Does *not* use 'cp --backup' to get version number.
+
+    STDOUT is name of backup file.
+
+____eohd
+
+    (
+        set -eu
+        local destdir=
+        if [[ $1 == -d ]];then
+            destdir=$2
+            if ! [[ -d $destdir ]];then
+                echo $FUNCNAME:ERROR [$destdir] not a dir.
+                return 1
+            fi >&2
+            shift 2
+        fi
+
+        FILE=$1
+
+        if [[ -L $FILE ]];then
+            echo "$FUNCNAME: [$FILE] is a symbolic link, which is not supported by $FUNCNAME."
+            return 1
+        elif [[ -d $FILE ]];then
+            echo "$FUNCNAME: [$FILE] is a directory, which is not supported by $FUNCNAME."
+            ls -ld "$FILE"
+            return 1
+        elif [[ ! -f $FILE ]];then
+            echo "$FUNCNAME: [$FILE] is not a regular file."
+            ls -ld "$FILE"
+            return 1
+        fi >&2
+
+        local version
+        local bkup last_bkup bkup_stem
+
+        if [[ $FILE =~ [.][^./] ]];then
+           : Has extension.
+             _ext=${FILE##*.}
+            _stem=${FILE%.*}
+
+            if [[ -n $destdir ]];then
+                last_bkup=$(command ls -x1 ${destdir}/${_stem##*/},v[0-9][0-9]*.$_ext 2>/dev/null|tail -1)
+            else
+                last_bkup=$(command ls -x1                ${_stem},v[0-9][0-9]*.$_ext 2>/dev/null|tail -1)
+            fi
+
+            if [[ -n $last_bkup  ]];then
+                : Previous 'bkup' exists.
+                bkup_stem=${last_bkup%.$_ext}
+                :   'Pathname above may be to $destdir or to original dir'
+
+                version=${bkup_stem##*,v}
+
+                if ! [[ $version =~ ^[0-9]+$ ]];then
+                    echo "$FUNCNAME:ERROR: Found [$last_bkup] as last backup, but version is munged. Expecting ,vINTEGER_HERE."
+                    if [[ $version =~ ^[0-9]+\. ]];then
+                        version=${version%%.*}
+                    else
+                        version=01
+                    fi
+                    echo $FUNCNAME:WARNING: assuming last backup version was [$version].
+                fi >&2
+
+                bkup_stem=${bkup_stem%,v$version}
+                version=$(printf '%02d' $(( ${version##0} + 1)))
+                bkup=${bkup_stem},v$version.$_ext
+            else
+                : Is first bkup.
+                if [[ -n $destdir ]];then
+                    bkup=${destdir}/${_stem##*/},v01.$_ext
+                else
+                                   bkup=${_stem},v01.$_ext
+                fi
+            fi
+
+        else
+            : No extension.
+
+            if [[ -n $destdir ]];then
+                last_bkup=$(command ls -x1 ${destdir}/${FILE##*/},v[0-9][0-9]* 2>/dev/null|tail -1)
+            else
+                last_bkup=$(command ls -x1                ${FILE},v[0-9][0-9]* 2>/dev/null|tail -1)
+            fi
+
+            if [[  -n $last_bkup ]];then
+                : Previous 'bkup' exists.
+                version=${last_bkup##*,v}
+                if ! [[ $version =~ ^[0-9]+$ ]];then
+                    echo "$FUNCNAME:ERROR: Found [$last_bkup] as last backup, but version is munged. Expecting ,vINTEGER_HERE."
+
+                    if [[ $version =~ ^[0-9]+\. ]];then
+                        version=${version%%.*}
+                    else
+                        version=01
+                    fi
+                    echo $FUNCNAME:WARNING: assuming last backup version was [$version].
+
+                fi >&2
+
+                bkup_stem=${last_bkup%,v${version}*}
+                :   'Pathname above may be to $destdir or to original dir'
+
+                version=$(printf '%02d' $(( $version + 1)))
+                bkup=${bkup_stem},v$version
+            else
+                : Is first bkup.
+
+                if [[ -n $destdir ]];then
+                    bkup=${destdir}/${FILE##*/},v01
+                else
+                                   bkup=${FILE},v01
+                fi
+            fi
+        fi
+
+        if [[ -n $last_bkup ]] && diff -q "$FILE" $last_bkup >&2;then
+            echo  "$FILE" already copied to "$last_bkup". >&2
+            return
+        fi
+
+        : Main task is to make a new 'bkup'.
+        ( set -x; command cp -f -p "$FILE" "$bkup")
+        command ls -lh "$bkup" >&2
+        echo "$bkup"
+    )
+    return $?
+    : end 'cpss()'
+}
+
+_pdfcat() {
+    : : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+    SYNOPSIS
+
+        Convenience wrapper function around 'pdftotext', results to STDOUT.
+
+____eohd
+
+    (
+        local f
+        set -o pipefail
+
+        for f ; do
+            if [[ $OSTYPE == cygwin ]];then
+                (
+                    set -xu
+                    pdftotext -layout "$(cygpath -aw "$f")" -
+                )
+            else
+                (
+                    if _pdf_has_text "$f" ; then 
+
+                        ls -log "$f"
+
+                        set -xu
+
+                        echo ":  pdftotext: [$f]"
+                        pdftotext -layout "$f" -
+                        echo ":  pdftotext: [$f]"
+                    else
+                        _pdf_image2txt "$f" 
+                    fi
+                )
+            fi
+
+            echo
+        done | _utf8 | dos2unix
+        return
+    )
+
+    : end '_pdfcat()'
+}
+
+_pdf_has_text() {
+    : : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    (
+        set -u
+        pdf=$1
+        set -- $(pdffonts "$pdf"|wc -l)
+        linecount=$1
+        if (( $linecount >= 3 ));then
+            return 0
+        else
+            echo "$FUNCNAME:ERROR: Unexpected output; perhaps no fonts nor text in [$pdf]."
+            ( set -x; pdffonts "$pdf" )
+
+            return 1
+        fi >&2
+    )
+    return
+    : end '_pdf_has_text()'
+}
+
+_is_file-fltr() {
+    : personal function, _func_ok2unset_
+
+    <<\____eohd
+    SYNOPSIS
+        ourname
+
+    DESCRIPTION
+        Filter. Echos pathnames for existing files; skips directories.
+
+____eohd
+    (
+        set -eu
+        while read -r pathname;do
+            if [[ -d $pathname ]];then
+                : TODO add verbose warning option later 
+            elif [[ -e $pathname ]];then
+                echo "$pathname"
+            else
+                : TODO add verbose warning option later
+            fi
+        done
+
+    )
+    return
+    : end: '_is_file-fltr()'
+}
+
+_tardeepbytagfiles() {
+    : : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+    SYNOPSIS
+        ourname -a BACKUP_DEST_DIR  ROOT_DIR_FOR_FIND...
+        
+    DESCRIPTION
+
+        Find all dirs below ROOT_DIR_FOR_FIND with the empty DIR_TO_BACKUP_TAGFILE file.
+        One tar archive made per "tagged" directory; archive saved to BACKUP_DEST_DIR. 
+
+        'find' given -mount switch so it stays in current filesystem.
+
+        Tar archives auto named verbosely to reflect content.
+
+    FILES
+        locate '\._tardeep$'    ###  0 byte
+
+    EXAMPLES
+
+        $ _tardeepbytagfiles -a /usr/local/share/3reu/rsyncremote-bycron/ ~
+        _tar_dir_: creating [/usr/local/share/3reu/rsyncremote-bycron/zq3q._pn,,home,,rodmant,,db,,gp.tar.gz]
+        /usr/local/share/3reu/rsyncremote-bycron/zq3q._pn,,home,,rodmant,,db,,gp.tar.gz
+
+        _tar_dir_: creating [/usr/local/share/3reu/rsyncremote-bycron/zq3q._pn,,home,,rodmant,,spool,,alerts.tar.gz]
+        /usr/local/share/3reu/rsyncremote-bycron/zq3q._pn,,home,,rodmant,,spool,,alerts.tar.gz
+
+    RELATED
+        rsync-tar-collection-by-dirname-rule
+
+____eohd
+    (
+        DIR_TO_BACKUP_TAGFILE=._tardeep
+
+        local opt_true=1 opt_char= badOpt=
+        OPTIND=1
+          # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+        local OPT_a=
+        while getopts a: opt_char                               # no leading : => normal getopts error reporting
+        do
+            # save info in an "OPT_*" env var.
+            [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+                badOpt=1
+        done
+        shift $(( $OPTIND -1 ))
+
+        # If badOpt:  If in function return 1, else exit 1:
+        [[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
+
+        unset opt_true opt_char badOpt
+
+        ## main
+        set -eu
+        archives_dir=$OPT_a
+        mkdir -p "$archives_dir"
+        [[ -d $archives_dir ]] || { echo "$FUNCNAME:ERROR [$archives_dir] is not a directory." >&2; return 1; }
+
+        for root_dir_for_find in "$@";do
+
+            cd "$root_dir_for_find" || return 1
+
+            : 'find . -type f' does not find directories, only finds files.
+            set -o pipefail
+            find . -mount -type f -name "$DIR_TO_BACKUP_TAGFILE" |
+            while read -r file;do
+                dir=$(dirname "$file")
+                _tar_dir_ -v -d "$archives_dir" "$dir"
+                echo
+            done
+
+        done
+    )
+
+    return
+    : end: '_tardeepbytagfiles()'
+}
+
+rsync-tar-collection-by-dirname-rule() {
+    : personal function, _func_ok2unset_
+
+    <<\____eohd
+    SYNOPSIS
+        ourname DIR...
+
+    DESCRIPTION
+        For offsite rsync backup.
+        Non recursive rsync of files in "archive collection directories"  to $USER_AT_RSYNC_HOST:${host_role}/.
+
+            Example "archive collection directory":
+
+                /usr/local/share/3reu/rsyncremote-bycron $ ls
+                epjdn._pn,,usr,,local,,etc,,team.tar.gz  zq3q._pn,,home,,rodmant,,db,,gp.tar.gz   zq3q._pn,,home,,rodmant,,repos.tar.gz
+                zq3q._pn,,home,,rodmant,,_bin.tar.gz     zq3q._pn,,home,,rodmant,,db.tar.gz       zq3q._pn,,home,,rodmant,,spool,,alerts.tar.gz
+                zq3q._pn,,home,,rodmant,,bin.tar.gz      zq3q._pn,,home,,rodmant,,iBASHrc.tar.gz  zq3q._pn,,usr,,local,,etc,,team.tar.gz
+
+        Depends on existence of "archive collection directories", which may be filled with tar
+        archives by _tardeepbytagfiles.
+
+            i.g.:
+                _tardeepbytagfiles -a /usr/local/share/3reu/rsyncremote-bycron/ ~ /usr/local/etc/
+
+        Search for "archive collection directories" -- by convention these have a
+        basename of DIRNAME_TO_FIND (see code)  -- below the list of DIR... given.  For each of these
+        found, rsync the dir at depth 1 (non-recursive),
+        preserving full pathname below offsite dest dir: USER_AT_RSYNC_HOST:${host_role}/.
+
+    RELATED
+        _tardeepbytagfiles
+
+____eohd
+
+    (
+        set -eu
+        DIRNAME_TO_FIND=rsyncremote-bycron
+            : locate rsyncremote-bycron
+        USER_AT_RSYNC_HOST=2400@usw-s002.rsync.net
+
+        source /etc/local/host_role.shinc
+
+        for dir2search in "$@";do
+            [[ -d $dir2search ]] || { echo "$FUNCNAME:ERROR: [$dir2search} is not a directory." >&2; return 1; }
+
+            set -o pipefail
+            find "$dir2search" -type d -name $DIRNAME_TO_FIND |
+            while read -r pathname;do
+                # (set -x; echo hi; false) # Tested -fails script as we want.
+                ( set -x;rsync --relative -av --no-r -d -e ssh /./$pathname/ $USER_AT_RSYNC_HOST:${host_role}/ )
+                echo
+            done
+        done
+    )
+
+    return
+    : end: 'rsync-tar-collection-by-dirname-rule()'
+}
+
+_rm() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    : to tar backup, and then delete a file or files 
+
+    (
+        set -eu
+        if ! type -t _getMyTmpDir > /dev/null ;then
+            eval "$( _29r_dirdefs )"
+            source $_29lib/corefunctions_interact_or_noninteract_shell.shinc
+        fi
+
+        local f fileSafePathname
+        local tmpdir="$(_getMyTmpDir)/$FUNCNAME"
+        local _host=$( _hostname_short )
+
+        mkdir -p "$tmpdir" || return 1
+
+        for f;do
+            fileSafePathname="$(_pathnameAsFilename "$f")" || return 1
+            (set -x;tar zcf "$tmpdir/$_host,,pn$fileSafePathname.tar.gz" "$f" && rm -f "$f") || return 1
+        done
+    )
+
+    : end '_rm()'
+}
+_rmfiles_buttmptarbu() {  _rm "$@"; }
+
+## entry point
+
+return 0 2>/dev/null || true
+
+ourname=${0##*/}
+
+shopt -s extglob
+  # For non match: !(*); see bash man page "pattern matching".
+
+# echo ourname: $ourname ...
+# set -x
+# sleep 5
+
+if [[                                                       \
+         ! anystring                                        \
+      || $ourname == _Tar                                   \
+      || $ourname == 2v                                     \
+      || $ourname == _ar_bashf                              \
+      || $ourname == _articles_wget                         \
+      || $ourname == _backfile                              \
+      || $ourname == _bull                                  \
+      || $ourname == bupn                                   \
+      || $ourname == _can_delete_symlink                    \
+      || $ourname == _cpbk                                  \
+      || $ourname == cpf__but_bu_1st                        \
+      || $ourname == _dfc                                   \
+      || $ourname == dirISempty                             \
+      || $ourname == _diskfull                              \
+      || $ourname == _diskfull2                             \
+      || $ourname == _hostname_short                        \
+      || $ourname == hostnameshort                          \
+      || $ourname == _html2markdown                         \
+      || $ourname == _html2markdown                         \
+      || $ourname == _inode_count                           \
+      || $ourname == _is_basename                           \
+      || $ourname == _isonlydirs                            \
+      || $ourname == _istextfile                            \
+      || $ourname == _istextfile_perl                       \
+      || $ourname == _can_delete_file_filter                \
+      || $ourname == _ls_sym_links_sortby_linkname          \
+      || $ourname == _ls_sym_link_targets                   \
+      || $ourname == _man2text                              \
+      || $ourname == _maybe_texinfo_file                    \
+      || $ourname == _mg                                    \
+      || $ourname == mg                                     \
+      || $ourname == _mhstore                               \
+      || $ourname == _non_mountpoint_pathnames              \
+      || $ourname == _pathnameAsFilename                    \
+      || $ourname == pb                                     \
+      || $ourname == _pr                                    \
+      || $ourname == sf                                     \
+      || $ourname == _shof                                  \
+      || $ourname == _show_file_as_text                     \
+      || $ourname == _sortfiles_find_or_filter              \
+      || $ourname == _tar_dir_                              \
+      || $ourname == _toascii                               \
+      || $ourname == _2ascii                                \
+      || $ourname == _2txt                                  \
+      || $ourname == _2plain                                \
+      || $ourname == _toutf8                                \
+      || $ourname == _twget                                 \
+      || $ourname == _utf8                                  \
+      || $ourname == _vwg                                   \
+      || $ourname == _wgetURLsOnSTDIN                       \
+      || $ourname == _pathname2inode                        \
+      || $ourname == string2SafeFilename                    \
+      || $ourname == _pathname_inodes_are_equal             \
+      || $ourname == _canpaths_are_equal                    \
+      || $ourname == _latestfile                            \
+      || $ourname == _pn_alias                              \
+      || $ourname == _pathname_canonical_filereport         \
+      || $ourname == _man_file_2_man_command_filter         \
+      || $ourname == _man_file_dump                         \
+      || $ourname == _pdfcat                                \
+      || $ourname == _pdf_has_text                          \
+      || $ourname == _tardeepbytagfiles                     \
+      || $ourname == _is_file-fltr                          \
+      || $ourname == cpss                                   \
+      || $ourname == _rm                                    \
+      || $ourname == _rmfiles_buttmptarbu                   \
+      || $ourname == _rotationtag                           \
+      || $ourname == rsync-tar-collection-by-dirname-rule   \
+                                                            \
+    ]] ;then
+
+    ### Run the tool ###
+    $ourname "$@"
+
+else
+    echo ERROR: not supported: [$ourname "$@"] >&2
+    exit 1
+fi

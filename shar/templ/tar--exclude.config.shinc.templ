@@ -1,0 +1,43 @@
+#!/bin/false -meant2b-sourced
+
+# -------------------------------------------------------------------- 
+# Synopsis: Define env var 'tar_excludes_2eval_v0' for use w/GNU tar.
+# -------------------------------------------------------------------- 
+
+  tar_excludes_2eval_v0=$(
+    source ${_29lib:-$_lib}/requote_args_using_xtrace.shinc;
+    requote_args_using_xtrace \
+      --exclude "@burn" \
+      --exclude "@burn/*" \
+      --exclude "@hold" \
+      --exclude "@hold/*" \
+      --exclude "@archive" \
+      --exclude "@archive/*" \
+      --exclude "autom4te.cache" \
+      --exclude "autom4te.cache/*" \
+      --exclude "@archive/*" \
+      --exclude "*.swp" \
+      --exclude "*.swo" \
+      --exclude "[0-9]dta" \
+      --exclude "[0-9][0-9]dta" \
+      --exclude "r[0-9]" \
+      --exclude "r[0-9][0-9]" \
+      --exclude "toss*" \
+      --exclude "foo" \
+      --exclude "foobar" \
+      --exclude "*-toss" \
+      --exclude "*-toss-soon" \
+      --exclude "*-b4-vim-dash-r.*" \
+      --exclude "*[0-9]%md5sum.bak" \
+      --exclude "*,buud,*" \
+
+    # Pattern is achored on right.
+    #    as in: --exclude "*.swp" 
+    # Achored on left but only as a file or dirname ( ie can be at any tree depth ).
+    #   --exclude "@burn":  foo@burn is not excluded
+    #
+    # Wildcards-match-slash is tar default.
+    #   --exclude "toss*":  will ignore  ./a/toss/a/b/c/foobar  since * matches "/"
+
+  )
+

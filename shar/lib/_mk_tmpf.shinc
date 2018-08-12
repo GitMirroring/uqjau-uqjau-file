@@ -1,0 +1,88 @@
+#!/bin/false -meant2bsourced
+
+# ====================================================================
+# Copyright (c) Oct 2010, 2012 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+_mktmp_()
+{
+  # -------------------------------------------------------------------- 
+  # Synopsis: shell function for creating a temp file or dir w/o mktemp.
+  # ---------------------------------------------------------------
+  # Usage: $ourname [-s SUFFIX] [-d]
+  # ---------------------------------------------------------------
+  # Options:
+  #   -d         results in temp dir instead of temp file
+  # -------------------------------------------------------------------- 
+  : Rating: tone: lib shell function used: rarely stable: y 
+  # -------------------------------------------------------------------- 
+
+  # credits/derived from http://wikis.sun.com/display/BigAdmin/
+  #   A+Script+Template+and+Useful+Techniques+for+ksh+Scripts
+
+  local ourname=${0##*/}
+  local suffix=""
+  local _tmp=${TMPDIR:-/tmp}
+
+  # ==================================================
+  # parse commandline switches
+  # ==================================================
+  opt_true=1 OPTIND=1
+  local OPT_s OPT_d
+    # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+  while getopts :ds: opt_char
+  do
+     # save info in an "OPT_*" env var.
+     test "$opt_char" != \? && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" || false
+  done
+  shift $(( $OPTIND -1 ))
+  unset opt_true opt_char
+
+  suffix=${OPT_s:-}
+
+  ( set -Cu
+      # no clobber / do not overwite existing file
+
+    i=0
+    while :
+    do
+      varies=$$.$RANDOM
+
+      if test -n "$suffix"; then
+        TMPF=$_tmp/${ourname:-${FUNCNAME}}.$varies.$suffix
+      else
+        TMPF=$_tmp/${ourname:-${FUNCNAME}}.$varies
+      fi
+
+      ( exec 2>/dev/null
+        if [[ -n ${OPT_d:-} ]]; then
+          umask 077 # u=rwx,g=,o=
+          mkdir  $TMPF
+        else
+          umask 177 # u=rw,g=,o=
+          true > $TMPF
+        fi
+      ) && break
+
+      let i++ || :
+      [[ $i = 1000 ]] && { echo $FUNCNAME: ERROR. failed after $i tries >&2; return 1; }
+    done
+
+    echo $TMPF
+  )
+}

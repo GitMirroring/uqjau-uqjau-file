@@ -1,0 +1,124 @@
+#!/usr/bin/env perl
+$^W=1;
+  # equivalent to 'perl -w'
+use strict;
+
+my ($compare, $min, $f, $modtime_min, $modtime);
+my $skipped=0;
+
+# --------------------------------------------------------------------
+# Synopsis: filter taking list of files, older or younger ones
+#   passed depending on -mmin +/-MINUTES
+# --------------------------------------------------------------------
+# Usage:
+#    ex
+#      find . |$_c/_ftime -mmin +$[1440 *21]
+#      find . |$_c/_ftime -mmin -$[1440 *7]
+# --------------------------------------------------------------------
+# Rating: tone: tool used: rarely  stable: y TBDs: y
+# --------------------------------------------------------------------
+# TBD: name is too short, and perhaps $ourname should be in bin2
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2010/06/12 23:44:32 $   (GMT)
+# $Revision: 1.4 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/file/shar/bin/RCS/_ftime,v $
+#      $Log: _ftime,v $
+#      Revision 1.4  2010/06/12 23:44:32  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.3  2010/03/27 16:45:26  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.2  2010/03/27 15:17:00  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.1  2010/03/27 14:03:32  rodmant
+#      Initial revision
+#
+#      Revision 1.1  2009/07/18 23:55:48  rodmant
+#      Initial revision
+#
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2010 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+BEGIN {
+  use Getopt::Long;
+
+  # Handling simple options is straightforward:
+  # 
+  #     my $verbose = ''; # option variable with default value (false)
+  #     my $all = ''; # option variable with default value (false)
+  #     GetOptions ('verbose' => \$verbose, 'all' => \$all);
+  # 
+  # 
+  # my $tag = ''; # option variable with default value
+  # GetOptions ('tag=s' => \$tag);
+
+  my $mmin = ''; 
+  GetOptions ('mmin=s' => \$mmin);
+
+  #print "hi $mmin\n";
+
+  if ($mmin =~ m{^\+(\d+)})
+  { 
+    $min = $1;
+    $compare = '>' ;
+  }
+  elsif($mmin =~ m{^\-(\d+)})
+  {
+    $min = $1;
+    $compare = '<' ;
+  }
+
+  #print "min: $min compare: $compare";
+
+# end BEGIN
+}
+
+while(<>)
+{
+  chomp( $f = $_);
+
+  unless ($modtime = (-M $f) )
+  { 
+    $skipped++;
+    #print "oops [$f]\n";
+    next;
+  }
+
+  $modtime_min = (-M $f)*1440;
+
+  #printf "modtime_min: %s %f\n",$f,$modtime_min;
+  #print "$modtime_min $compare $min\n";
+
+  eval "print if ($modtime_min $compare $min )";
+
+# end while
+}
+
+END{
+  print STDERR "skipped: $skipped (symb links?)\n" if ($skipped);
+}

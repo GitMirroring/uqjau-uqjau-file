@@ -1,0 +1,160 @@
+From: Tom Rodman <zn@trodman.com>
+Reply-to: Tom Rodman <TRodman@ringlead.com>
+To: Joe Barbato <JBarbato@ringlead.com>
+cc: Chris Hickey <Hickey@ringlead.com>, Russ Artzt <Russ@ringlead.com>
+Subject: [Tom Rodman/RLC support] status for Fri 12/2
+MIME-Version: 1.0
+Content-Type: text/plain; charset="us-ascii"
+Content-ID: <472.1480724016.1@n7s.org>
+Date: Fri, 02 Dec 2016 18:13:36 -0600
+
+All: 
+
+I spent more than 20 minutes, and unpaid overtime working on this status report
+today (I'm a contractor).  The report should improve as the process becomes more
+routine.  Will try to adjust further to the email feedback from Chris, as time
+permits.
+
+I'm using 'markdown' notation in this report, to show headings and sub headings.
+
+--
+thanks/regards,
+Tom Rodman
+
+--
+# Section 1: All Development Sprints & Stories You've Been Assigned
+
+Below are the fix, or enhancement, or "release/roll out related"
+Jira Issues that are currently actively being worked on by me.
+In general you will see them at top of jira/agile 'backlog'.
+
+For a stream of my latest jira activity see:
+
+    https://ringlead.atlassian.net/secure/ViewProfile.jspa?name=trodman
+
+## dc-200 DC Clean up, review and plan testing for all changes since last GA release
+New release candidate on master branch is defined.  
+
+## wl-116 [leftover datadir files] ex cases: 193/3, 6043/1 and 6026/1 Marketo jobs failing w/o much info in logs
+
+## dc-231 [ck 6334 NYSE ] .MySFModulerc config file to set SF login URL
+Closing based on a test in ck 6370 today 12/2 as part of DC-234 work.
+
+## dc-234 [ck 6370] DBD::mysql::st execute failed: Duplicate entry 'ARRAY(0x466f660)-....
+Fix developed on Thu/Fri, installed in ck 6370; looks good. Fix added to master git branch.
+
+## uu-140 list of 20+ active but old / non customized UU cokeys 
+Upgraded Wed Nov 30.  No related post ug issues so closing this.
+
+## WL-138 [ck 6334 NYSE] add .MySFModulerc config for SF prod or sandbox URLs
+Waiting for Brandon to finish PHP.
+
+## uu-141 pls upgrade ck 45 to latest UU bug fix: [uu_install -b -y 45]
+Have asked Mike M to complete the upgrade.  Plan to fup/w Mike next week.
+
+## uu-138 ck 6334 NYSE] add .MySFModulerc config for SF prod or sandbox URLs
+Code done, waiting for customer to test.  Need to watch for activity in ck.
+
+# Section 2: Bug Fixes (reported by Beta or Tech Support)
+
+Below are new fix, or enhancement, or "release/roll out related"
+Jira Issues that came up today in this section.
+
+Nothing new today.
+
+# Section 3: Daily Internal Meetings Report
+
+## About a 25min mtg w/Steve.
+
+### dc-233 [ck 5477] Search Queries Timing Out in UI; (\'True\') block due to a check box?
+I brought this issue to Steve's attention again, since it appeared to be a PHP issue.
+Meli created the jira issue.   Steve seemed to get close to root cause; he has "next action".
+
+### wl-116 [leftover datadir files] ex cases: 193/3, 6043/1 and 6026/1 Marketo jobs failing w/o much info in logs
+Agreed that I will dig in on this and update jira, then coordinate an approach after review w/Steve.
+
+### wl-134 [ck 193/3] SIGTERM killing several jobs daily; investigate left over datadir files
+Fix installed in late Nov; code by Steve.  A similar fix is needed in another sub routine.  
+We agreed that I would do this new fix , coordinating w/Steve.
+
+# Section 4: Highlights of the Day & Key Objectives to Complete for the Week
+
+## dc-200 DC Clean up, review and plan testing for all changes since last GA release
+
+Positioned new release candidate for testing.  To do so, spent about 60 min reworking release deployment
+scripts: app_slink_add, dc_slink_add, uu_slink_add.  Adjust build makefile accordingly.
+
+# Section 5: Any Suggestions to Management 
+
+# On going daily overhead
+
+Daily checklists for system admin, and application QA.
+
+Updated jira backlog priorities:
+
+    https://ringlead.atlassian.net/secure/RapidBoard.jspa
+
+--
+For my reference (I will keep re-reading this):
+
+> ---------- Forwarded message ----------
+> From: Joseph Barbato <jbarbato@ringlead.com>
+> Date: Thu, Dec 1, 2016 at 11:58 AM
+> Subject: Development Daily Tracker
+> To: development team <development@ringlead.com>
+--snip
+> _____________________________________________________________________________________
+> 5 Sections Need To Be Completed:
+> Section 1: All Development Sprints & Stories Youve Been Assigned[c]
+> * Name of Product 
+> * Name of Sprint Assigned:
+>    * Date received 
+>    * Date of completion 
+> * Time Spent on Feature
+> * Estimated delivery date for each assignment 
+> * If youre working on RingLead 2.0 (new product): 
+>    * We would like all suggestions on how to move Beta to Jan. 1
+>    * Suggestions to move new product to Feb. 1 
+> * Include Q&A issues, bug fixes on code developed by you 
+> 
+> Section 2: Bug Fixes (reported by Beta or Tech Support)
+> * Name of the Product 
+> * List Details of Bug Fixed  name of product & specific issue resolved
+>    * One sentence on what was fixed
+> * Did it close an existing support ticket? 
+> 
+> Section 3: Daily Internal Meetings Report
+> * # of Internal Meetings/Calls
+> * Who arranged each meeting? 
+> * Duration of every meeting 
+> * Topic covered in each meeting 
+> * Was a detailed agenda sent beforehand on what will be covered? 
+>    * Did meeting owner send a recap email sent afterwards? 
+> 
+> Section 4: Highlights of the Day & Key Objectives to Complete for the Week
+> * List All Key Development Features Currently Working 
+> * List Top 3 Accomplishments for Each Day 
+> * List 3 Key Objectives for Next Day 
+> 
+> Section 5: Any Suggestions to Management 
+> * Related to Innovation, New Features, Moving Release Dates, Fixing Support Tickets, Etc
+> * How Can Russ Help?
+> 
+> 
+> EMAIL FORMAT
+> --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+> Subject of Email: Daily Status: Day and Date of the week (i.e. Daily Status: Monday 11/21/16)
+> Section 1: All Development Stories & Sprints 
+> 
+> Section 2: Bug FIxes
+> 
+> Please list the name of the product, the name of the contact (if possible), and issue resolved for every highlight you give. Should provide 5-10 highlights per day. Below is a list of example highlights:
+> 1. Worked on [X] product in [Y] hours 
+> 2. Closed [X] development issue with an average turn time of 24 hours 
+> 3. [X] issue closed an existing support ticket
+> Section 3: Internal Meetings Report
+> Example of report: 
+> 1. Had a 20 minute meeting with Russ to discuss issue with Capture 
+> 2. Sent an agenda to Russ before, and recap after 
+> Section 4: Highlights of the Day & Key Objectives to Complete for the Week
+> --snip

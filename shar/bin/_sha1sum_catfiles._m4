@@ -1,0 +1,60 @@
+#!/bin/bash -eu
+
+# SYNOPSIS: cat a short list of multiple files and show combined sha1sum.
+#
+# USAGE: ourname FILE...
+
+# ====================================================================                         
+# Copyright (c) 2015 _Tom_Rodman_email
+# --------------------------------------------------------------------                         
+                                                                                               
+# == Software License ==                                                                       
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------                        
+
+orig_args=("$@")
+ourname=${0##*/}
+
+for file in "${orig_args[@]}";do
+
+    if [[ ! -s $file ]];then
+       echo "$ourname:ERROR: [$file] either is empty or does not exist." >&2 
+       exit 1
+    fi
+    
+done
+
+date=$(date)
+echo "$ourname report                  $date"
+echo
+echo CWD: [$PWD]
+echo
+sha1sum "${orig_args[@]}"
+
+#TMP=$(cat "${orig_args[@]}"|sha1sum;false)
+TMP=$(cat "${orig_args[@]}"|sha1sum)
+set -- $TMP
+
+combined_sum=$1
+
+echo
+echo "$combined_sum  [ABOVE_FILES_CATTED]"
+echo
+
+echo TIP on doing your own check:
+exec 2>&1
+set -x
+cat "${orig_args[@]}"|sha1sum

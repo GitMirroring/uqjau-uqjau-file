@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+set -ue
+
+# --------------------------------------------------------------------
+# Synopsis: purge old files below specified dirs. Useful when you
+#   prefer not to risk a mistake w/'rm -rf'.
+# --------------------------------------------------------------------
+#  year created: 2010
+# years updated:
+# --------------------------------------------------------------------
+# Usage: $ourname DIRNAME1 [DIRNAME2] ...
+# --------------------------------------------------------------------
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2011/12/05 02:15:30 $   (GMT)
+# $Revision: 1.12 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/bin/RCS/_purge._m4,v $
+#      $Log: _purge._m4,v $
+#      Revision 1.12  2011/12/05 02:15:30  rodmant
+#      *** empty log message ***
+#
+#      Revision 1.11  2011/09/19 18:34:12  rodmant
+#      *** empty log message ***
+#
+#
+#      Revision 1.1  2009/07/18 23:55:48  rodmant
+#      Initial revision
+#
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2010 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# == Software License ==
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+_29R_DIRDEF
+
+_29R_BASHCOMN
+
+case ${1:-} in
+  --hHeElLpP) help "$@" ;exit ;;
+esac
+
+# **************************************************
+# Main procedure.
+# **************************************************
+#main
+{
+
+_email_on_unexpected_exit=${_email_on_unexpected_exit:-yes}
+_email_if_dying_on_trapped_sig=${_email_if_dying_on_trapped_sig:-no}
+# _email_if_errlog_exists=yes # for Example "errlog foo" => e-mail
+
+# ==================================================
+# Process optional parameters.
+# ==================================================
+opt_true=1 OPTIND=1
+  # OPTIND=1 only needed for 2nd and subsequent getopt invocations
+  # since shell's start up sets it to 1
+while getopts : opt_char
+  do
+     # Check for errors.
+     case $opt_char in
+       \?) >&2 echo "Unexpected option(-$OPTARG)."
+           exit 1;
+           ;;
+        :) >&2 echo "Missing parameter for option(-$OPTARG)."
+           exit 1;
+           ;;
+     esac
+
+     # Record the info in an "OPT_*" env var.
+     eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\""
+  done
+
+shift $(( $OPTIND -1 ))
+unset opt_true opt_char
+
+# =========================================================
+# log creation and purging
+# =========================================================
+#log=$(mk_log_rotating -p 200 -d 1)
+#  mktemp does not work in aix
+  
+#log=$(mk_log_expire_named -e 30)
+  # logname contains a time to live string; -e 30 => expire after 30 days
+
+# --------------------------------------------------------------------{
+# ( optional block for configuring script w/rcfile )
+#
+#   read rcfile ( for env var defs );
+#   local rcfile for local setting, else look for site setting
+#
+#   to see what dirs $_29eloc and $_29team are for:
+#     awk '/## shared script rc files/, /^#-/' $_m/etc/dirdefs
+#
+# --------------------------------------------------------------------
+for dir in $_29eloc $_29team
+do
+  rcfile=$dir/${ourname}rc
+    # env vars impacted by rcfile:
+    #   imp!! LIST_VARS_CHANGED_HERE
+  if test -s "$rcfile"
+  then
+    source "$rcfile"
+    break #prefer local file
+  fi
+done
+unset rcfile dir
+# }
+
+# **************************************************
+# script start:
+# **************************************************
+
+case $# in
+  0)
+    help
+    exit 1
+  ;;
+esac
+
+mindays=21
+
+for d in "$@"
+do
+  d=${d%/}
+    # allow, but trim off trailing /
+
+  case "$d" in
+    */*|..*|./*|.)
+      # TBD - is above safe and complete?
+      echo ERROR id 1: [$d] only simple subdir names allowed >&2
+      continue
+    ;;
+    [,a-zA-Z0-9]*)
+      # above is still too limiting
+      # allow only  simple subdirs of depth 1
+
+      if test -d "$d"
+      then #{
+        if $_29c/dir-only-tree_rm "$d" &>/dev/null 
+        then
+          echo "###"
+          echo \[$d] dir DELETED
+          echo
+          sleep 2
+          continue
+        fi
+
+        x=$(set -x;find "$d" -not -type d -mtime +$mindays -print0 | xargs --null -r ls -log)
+          # let STDERR leak out
+
+        if test -n "$x" 
+        then
+          action="rm files and empty dirs"
+          echo
+          echo "$x"|less
+          echo
+        else
+          echo
+          echo no old-enough non dirs found, counting candidates:
+          x=$(set -x;find "$d" -not -type d |wc -l)
+          echo "  total non dir count:" $x
+          echo
+          continue
+        fi
+
+        echo CWD: $(pwd -P)
+        echo dir to purge: \[$d]
+        read -p "$action"' [y/N/q] > ' ans
+
+        case $ans in
+          [yY])
+            ## do and show the delete
+            (
+              date
+              set -u
+              echo CWD: $(pwd -P)
+              (set -x;sleep 3)
+              echo
+              if test -n "$x"
+              then
+                (
+                set -x
+                find "$d" -not -type d -mtime +$mindays -print0 |
+                  xargs --no-run-if-empty --null rm -f
+                sleep 2
+                )
+              fi
+              (
+              set -x
+              $_29c/dir-only-tree_rm "$d" 
+              ) && echo \[$d] dir DELETED || { echo skipping \[$d]; sleep 2; }
+              sleep 2
+            ) 
+              #rmdir -p --ignore-fail-on-non-empty "$d" || :
+              #test -d "$d" && echo \[$d] still has contents
+              # when newer GNU find is installed, consider eliminating xargs
+              # and using '-delete'
+          ;;
+          q)
+            exit 0
+          ;;
+        esac
+
+        echo
+      #}
+      else
+        echo ERROR: [$d] not a dir >&2
+        continue
+      fi
+    ;;
+    *)
+      echo ERROR: [$d] only simple subdir names allowed >&2
+      continue
+    ;;
+  esac
+done
+
+# ==================================================
+# main done.
+# ==================================================
+: dropping through to main end #set -x makes this echo
+exit 0
+
+} #main end
+
+# Processing should never reach this line.
+die "EOF scripting error, script should end w/an exit statement"
+
+### End of File ###

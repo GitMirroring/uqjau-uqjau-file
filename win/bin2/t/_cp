@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+set -ue
+
+# --------------------------------------------------------------------
+# Synopsis: multiline synopsis would go here
+# --------------------------------------------------------------------
+
+  eval "$(_29r_dirdefs)"
+
+  # after all hosts have newer bash, try:
+    # source <(_29r_dirdefs)
+    # (fails in env -i ... in older bash)
+
+#--
+
+
+source $_29lib/bash_common.shinc
+  # for summary of what is provided run this:
+  #   awk '/Overview-start/,/Overview-end/' $_lib/bash_common.shinc|less
+
+
+opt_true=1 OPTIND=1
+  # OPTIND=1 only needed for 2nd and subsequent getopt invocations
+  # since shell's start up sets it to 1
+
+while getopts :fr:m: opt_char
+do
+   # Check for errors.
+   # echo "opt_char:[$opt_char] OPTARG:[${OPTARG:-}] OPTIND:[$OPTIND]"
+   #  $OPTIND is index of next arg to be processed (Ex: 1 == 1st arg)
+   case $opt_char in
+     \?) >&2 echo $ourname: unsupported option \(-$OPTARG\)
+         # echo;help
+         exit 3;
+     ;;
+     :) >&2 echo $ourname: missing argument for option \(-$OPTARG\)
+         # Unfortunately this only works if the switch is last arg 
+         # on command line.
+         # echo;help
+         exit 3;
+     ;;
+   esac
+
+   case ${OPTARG:-} in
+     -*)
+       echo $ourname: [$OPTARG] not supported as arg to [-$opt_char]
+       echo \ \ since it begins with -.
+       # echo;help
+       exit 3
+     ;;
+   esac
+
+   # save info in an "OPT_*" env var.
+   eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\""
+done
+
+shift $(( $OPTIND -1 ))
+unset opt_true opt_char
+
+#--
+
+# ####################################################################
+# Main procedure.
+#   script start
+# ####################################################################
+
+# main
+{
+
+set -x
+tmp1=$(mktemp -d /tmp/$ourname.1.XXXX)
+tmp2=$(mktemp -d /tmp/$ourname.2.XXXX)
+
+f1=$tmp1/foo
+f2=$tmp2/foo
+
+echo $RANDOM$RANDOM > $f1
+echo $RANDOM$RANDOM > $f2
+
+: test 1
+$_29c/_cp    $f1 $f2 || echo retval: $?
+: test 2
+$_29c/_cp -f $f1 $f2 || echo retval: $?
+diff $f1 $f2 && echo cp ok
+
+: test3
+echo $RANDOM$RANDOM > $f1
+echo $RANDOM$RANDOM > $f2
+(cd $tmp2;attrib +R $(basename $f2))
+$_29c/_cp -f $f1 $f2 || echo retval: $?
+(cd $tmp2;attrib    $(basename $f2))
+diff $f1 $f2 && echo cp ok
+
+: test4
+rm -f $f2
+$_29c/_cp    $f1 $f2 || echo retval: $?
+diff $f1 $f2 && echo cp ok
+
+: test5
+rm -f $f2
+$_29c/_cp    $f1 $tmp2/ || echo retval: $?
+diff $f1 $tmp2/ && echo cp ok
+
+set +x
+
+
+
+# ==================================================
+# main done.
+# ==================================================
+: dropping through to main end #set -x makes this echo
+exit 0
+
+#main end
+}
+
+# Processing should never reach this line.
+die "EOF scripting error, script should end w/an exit statement"
+
+### End of File ###
+

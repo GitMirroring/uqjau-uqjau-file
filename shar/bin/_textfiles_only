@@ -1,0 +1,50 @@
+#!/bin/bash
+set -ue
+
+# --------------------------------------------------------------------
+# Synopsis: Pathname filter, where STDIN is null delimited and output
+#   is text file pathnames only.
+# --------------------------------------------------------------------
+# Usage: $ourname [-v] < PATHNAMES
+# --------------------------------------------------------------------
+# Options
+#   -v              Invert test. Show only binary file pathnames.
+# --------------------------------------------------------------------
+# Example
+#   $ printf "/etc/passwd\000"  |_textfiles_only
+#   /etc/passwd
+# --------------------------------------------------------------------
+
+# ==================================================
+# parse commandline switches
+# ==================================================
+opt_true=1 badOpt=
+OPTIND=1
+  # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+OPT_v= OPT_0=
+while getopts v0 opt_char
+do
+   # save info in an "OPT_*" env var.
+   [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+     badOpt=1
+done
+shift $(( $OPTIND -1 ))
+
+# If badOpt:  If in function return 1, else exit 1:
+[[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
+
+unset opt_true opt_char badOpt
+
+not_option=
+[[ -z $OPT_v ]] || not_option=not
+
+[[ -n $OPT_0  ]] && line_sep='\000' || line_sep='\n'
+# ######################################################################
+# main
+# ######################################################################
+
+set -x;
+xargs -0 perl -ne 'print "$ARGV'"$line_sep"'" if '$not_option' (-T "$ARGV" ); close ARGV;'
+
+

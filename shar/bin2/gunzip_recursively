@@ -1,0 +1,264 @@
+#!/usr/bin/env bash
+set -ue
+
+# --------------------------------------------------------------------
+# Synopsis: unzip all *.gz files within either a tar archive or
+# a given directory. As the search finds tar files untar when tar archive
+# contains at least one *.gz file.
+# --------------------------------------------------------------------
+# Usage: ourname <TARARCHIVE|-d EXISTINGDIR>
+# --------------------------------------------------------------------
+# Options:
+#          -n DIRPREFIXSTRING            for mnemonic tempdir prefix
+#          -b                            for use in scripts/batch jobs
+#                                        ( verbose )
+#          -d PREEXISTINGDIR             act on existing dir 
+# -------------------------------------------------------------------- 
+# credits/inspired by: http://unix.stackexchange.com/questions/4367/extracting-nested-zip-files
+# -------------------------------------------------------------------- 
+# Depends on:
+#   $_29C/_pn
+# --------------------------------------------------------------------
+# Rating: 
+# --------------------------------------------------------------------
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2013/03/01 02:31:47 $   (GMT)
+# $Revision: 1.12 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/bin2/RCS/unzip_ear_recursively._m4,v $
+#      $Log: unzip_ear_recursively._m4,v $
+#      Revision 1.12  2013/03/01 02:31:47  rodmant
+#      ..
+#
+#      Revision 1.9  2013/02/16 02:51:51  rodmant
+#      *** empty log message ***
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2013 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+# *****************************************************************
+# define env var dir-defs for our "uqjau tools"
+# *****************************************************************
+cd ${0%/*}/../../
+# $(dirname $0)
+  # cd 2 dirs up from ( ${0%/*} == $(dirname $0) )
+  # if  $0 has no "/"; 'source' below fails/we abort, that's OK (we do not support . in path)
+_29r=$PWD
+cd "$OLDPWD"
+
+cd ${0%/*}
+   # dirname of $0
+_29rev=${PWD##*/}
+   # Basename of dir below 'commands', 'scommands' or 'lib'; it contains the soft link
+   # to this script.
+cd "$OLDPWD"
+
+if ! test -f $_29r/package/$_29rev/main/etc/dirdefs; then
+  # create default dirdefs 
+  source $_29r/package/$_29rev/main/slib/seed_dirdefs.shinc
+else
+  source $_29r/package/$_29rev/main/etc/dirdefs
+    # not security risk if $0 is in correct commands dir
+    # dirdefs appends $_29rev suffix to some defs
+fi
+
+#--
+
+source $_29lib/bash_common.shinc
+  # for summary of what is provided run this:
+  #   sed -n '2,/-end-of-help/p' $_lib/bash_common.shinc|less
+
+log=$(mk_log_expire_named -i shell_called_by_find -e 30)
+  # logname contains a time to live string; -e 30 => expire after 30 days
+
+# ==================================================
+# Process optional parameters.
+# ==================================================
+
+opt_true=1 OPTIND=1
+  # OPTIND=1 only needed for 2nd and subsequent getopt invocations
+  # since shell's start up sets it to 1
+
+unset OPT_n OPT_b OPT_d
+while getopts :n:bd: opt_char
+do
+   # Check for errors.
+   # echo "opt_char:[$opt_char] OPTARG:[${OPTARG:-}] OPTIND:[$OPTIND]"
+   #  $OPTIND is index of next arg to be processed (Ex: 1 == 1st arg)
+   case $opt_char in
+     \?) >&2 echo $ourname: unsupported option \(-$OPTARG\)
+         # echo;help
+         exit 3;
+     ;;
+     :) >&2 echo $ourname: missing argument for option \(-$OPTARG\)
+         # Unfortunately this only works if the switch is last arg 
+         # on command line.
+         # echo;help
+         exit 3;
+     ;;
+   esac
+
+   case ${OPTARG:-} in
+     -*)
+       echo $ourname: [$OPTARG] not supported as arg to [-$opt_char]
+       echo \ \ since it begins with -.
+       # echo;help
+       exit 3
+     ;;
+   esac
+
+   # save info in an "OPT_*" env var.
+   eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\""
+done
+
+shift $(( $OPTIND -1 ))
+unset opt_true opt_char
+
+# #################################################################### 
+# Main procedure.
+# #################################################################### 
+
+if [[ -n ${OPT_d:-} ]];then
+  # starting w/a preexisting tree, that we will modify
+  working_dir="$OPT_d"
+  cd "$working_dir"
+else
+  # starting w/a single tar archive
+  _file=$1
+  if [[ ${OSTYPE:-} = cygwin ]];then
+    _file="$(cygpath -au "$_file")"
+  fi
+
+  file="$($_29C/_pn "$_file")"
+    # want fully qualified pathname for clarity
+
+  : ${_TMPD_PARENT:=~/tmp}
+  dir_prefix=${OPT_n:-}
+  tmpdir=$(mktemp -d "$_TMPD_PARENT/${dir_prefix:+${dir_prefix}_}guz.XXXX")
+    # trying to keep pathname short
+
+  tmpdir=$tmpdir/$(basename $1)
+  mkdir $tmpdir
+
+  cd $tmpdir
+  (
+  date
+  set -x
+  : PWD: $PWD
+  if   [[ $file =~ \.tar$ ]];    then
+    time tar -xf  "$file"
+  elif [[ $file =~ \.tar.gz$ ]]; then
+    time tar -zxf "$file"
+  fi
+  )
+
+fi
+
+# CWD is the dir tree that will be gunzipped
+echo $(date): recursive gunzip started .. logging to $log
+export ourname=$ourname 
+i=0
+while test -n \
+  "$(set -o noglob;log="$log" find . -type f \
+        \( \
+        -iname '*.gz' -o \
+        -iname '*.tar'  \
+        \) \
+        -exec sh -c '
+           set -eu
+           z="$1"
+             # pathname to archive from find
+           cd "${z%/*}"                              
+             # cd to dir containing $z
+           z=${z##*/}                         
+             # $z is now the basename of archive
+
+           if [[ $z =~ \.gz$ ]] || ( [[ $z =~ \.tar$ ]] && ( (set -x; : CWD: $PWD;: $z being searched for gz files; tar tf "$z";: ) 2>>"$log" |egrep -qi '\.gz$' ) );then
+             # either $z is a .gz file or a tar file containing at least one .gz file
+             #echo $z to be unzipped or extracted, CWD: $CWD>> "$log"
+
+             if [[ -a ${z}_ || -L ${z}_ ]];then
+               td=$(mktemp -d ./$z.XXXXXXX)
+             else
+               td=${z}_
+               mkdir $td
+             fi
+
+             [[ -r $z ]] || chmod +r "$z"
+               # oddly perms might be 000
+
+             cd "$td"
+               # unzip in new subdir to prevent unzip from clobbering files in CWD
+
+             ## key actions:
+             if [[ $z =~ \.tar$ ]];then
+               {
+               echo CWD: $PWD
+               echo running: tar -xf ../"$z"
+               tar -xf ../"$z" || { retval=$?; echo $ourname:WARNING: tar returned: $?; }
+               echo
+               } >> $log 2>&1
+             else
+               {
+               echo CWD: $PWD
+               echo running: gzip -d on ../"$z"
+               gzip -d < ../"$z" > "${z%.gz}" || { retval=$?; echo $ourname:WARNING: gzip -d returned: $?; }
+               echo
+               } >> $log 2>&1
+             fi
+
+             cd ..
+             rm -f "$z"
+             mv "$td" "$z"
+
+           else
+             : do nothing - a tar file w/o any .gz file inside
+             echo $z has no .gz files >> "$log"
+             ( set -x;mv $z $z,no-gz-within ) 2>> "$log"
+               # TBD: need way to abort all if mv fails
+           fi
+           echo >>$log
+           echo 1
+                   ' dash_c_script '{}' \; )"
+                   # sh -c 'echo $0' # would echo out "dash_c_script"
+do :
+  let i++ || :
+  { echo pass: $i for find ; echo; } >> $log
+done
+
+if [[ -n ${tmpdir:-} ]]; then
+  chmod -R +r "$tmpdir"
+    # some files like MANIFEST.MF may have 000 perms
+
+  if [[ -n ${OPT_b:-} ]];then
+    # batch mode
+    echo "$tmpdir"
+  else
+    echo
+    echo "see: $tmpdir/"
+      # TBD: chg 'ear_cmp' so it does not need trailing slash, and delete it
+  fi
+fi
+
+exit 0

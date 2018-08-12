@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+set -ue
+ourname=${0##*/}
+
+help() {                                                                                       
+    sed -n " 2,\$ {s/\$ourname/${0##*/}/g; s/^    //; p;}" <<\____eohd                             
+                                                                        
+    SYNOPSIS: A filter, expecting podcast URLs on STDIN. Sample a podcast.
+    USAGE: $ourname [-c COUNT] [-t SAMPLE_TIME_SEC]
+
+____eohd
+}
+
+# --------------------------------------------------------------------
+# Options:
+# Examples:
+# Files:
+#   external tools invoked, config files
+# Environment:
+#   external env var dependencies
+# Description:
+# Logs:
+# Error codes:
+# Globals:
+# Inputs: 
+# Outputs: 
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2015 Tom Rodman <Rodman.T.S@gmail.com>
+#
+# --------------------------------------------------------------------
+
+# == Software License ==
+# This file is part of uqjau.
+#
+# uqjau is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# uqjau is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with uqjau.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# --------------------------------------------------------------------
+# Define dir var definitions for _29r tree
+#   for script located anywhere (ie not in _29r tree):
+# --------------------------------------------------------------------
+
+  # eval "$(_29r_dirdefs)"
+
+  # after all hosts have newer bash, try:
+    # source <(_29r_dirdefs)
+    # (fails in env -i ... in older bash)
+
+#--
+
+case ${1:-} in
+  --help)
+    shift
+    help "$@"
+    exit
+  ;;
+esac
+
+# ==================================================
+# Process optional parameters.
+# ==================================================
+
+opt_true=1 OPTIND=1
+  # OPTIND=1 only needed for 2nd and subsequent getopt invocations
+  # since shell's start up sets it to 1
+
+while getopts :c:t: opt_char
+do
+   # Check for errors.
+   # echo "opt_char:[$opt_char] OPTARG:[${OPTARG:-}] OPTIND:[$OPTIND]"
+   #  $OPTIND is index of next arg to be processed (Ex: 1 == 1st arg)
+   case $opt_char in
+     \?) >&2 echo $ourname: unsupported option \(-$OPTARG\)
+         # echo;help
+         exit 3;
+     ;;
+     :) >&2 echo $ourname: missing argument for option \(-$OPTARG\)
+         # Unfortunately this only works if the switch is last arg 
+         # on command line.
+         # echo;help
+         exit 3;
+     ;;
+   esac
+
+   case ${OPTARG:-} in
+     -*)
+       echo $ourname: [$OPTARG] not supported as arg to [-$opt_char]
+       echo \ \ since it begins with -.
+       # echo;help
+       exit 3
+     ;;
+   esac
+
+   # save info in an "OPT_*" env var.
+   eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\""
+done
+
+shift $(( $OPTIND -1 ))
+unset opt_true opt_char
+
+# ####################################################################
+# Main procedure.
+#   script start
+# ####################################################################
+
+# main
+{
+
+set -eu
+
+url=$1
+
+samples=${OPT_c:-5}
+sample_sec=${OPT_t:-20}
+
+echo "samples: [$samples]"
+echo "sample_sec: [$sample_sec]"
+
+# get length
+    # + wget --spider http://podcast.cbc.ca/mp3/podcasts/ideas_20150930_54833.mp3
+    # Spider mode enabled. Check if remote file exists.
+    # --2015-11-01 11:40:09--  http://podcast.cbc.ca/mp3/podcasts/ideas_20150930_54833.mp3
+    # Resolving podcast.cbc.ca (podcast.cbc.ca)... 23.62.7.163, 23.62.7.160
+    # Connecting to podcast.cbc.ca (podcast.cbc.ca)|23.62.7.163|:80... connected.
+    # HTTP request sent, awaiting response... 200 OK
+    # Length: 52690714 (50M) [audio/mpeg]
+    # Remote file exists.
+
+tmpf=$(mktemp ~/tmp/$ourname.spider.XXXXX)
+
+jump_interval=$(
+    wget --spider "$url" 2>&1|
+    perl -ne '
+        BEGIN {
+            open ( $fh, ">>", q{'$tmpf'}) || die;
+        }
+
+        our $fh;
+
+        if (m{^Length: (\d+) }) {
+            $lenght=$1;
+            printf "%d\n", $lenght/'$(( $samples + 1 ))';
+        }
+
+        print $fh "$_";
+    '
+)
+
+if [[ -z $jump_interval ]];then
+    echo 
+    cat $tmpf
+    rm -f $tmpf
+    exit 1
+else
+    rm -f $tmpf
+fi
+
+echo
+echo jump interval: $jump_interval
+i=0
+while (( $i < $samples ));do
+    trap 'if (( $i < $samples )) ;then echo while loop got SIGEXIT, suggest you decrease samples: [$samples].;fi ' EXIT
+    let i++ || true
+
+    #offset=$(( ( ($RANDOM % 100)/100 * jump_interval ) + ( $i -1 )  * $jump_interval ))
+    offset=$( perl -le '
+         $rand = $ARGV[0];
+         print int ( 
+            .5 + 
+            (   ($rand % 101)/100 * '$jump_interval' 
+                + ( '$i' -1 )  * '$jump_interval' )
+         ) ;' $RANDOM )
+
+    # echo offset: $offset ;continue
+
+    echo "##i: $i of $samples           \$offset: $offset"
+    (set -x;wget --start-pos=$offset -q -O - "$url"|command mpv --quiet - --end=$sample_sec ) || true
+        # --quiet because some hosts can not handle the \r for dynamic stationary status line.
+    date
+    echo
+done
+echo all DONE
+
+
+# ==================================================
+# main done.
+# ==================================================
+: dropping through to main end #set -x makes this echo
+exit 0
+
+#main end
+}
+
+
+### End of File ###

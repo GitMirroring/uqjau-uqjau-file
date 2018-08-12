@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+set -ue
+
+# --------------------------------------------------------------------
+# Synopsis: unzip ear files, and the zip, war, or jar archives within
+# --------------------------------------------------------------------
+# Usage: ourname ARCHIVE
+# --------------------------------------------------------------------
+# Options:
+#          -J                            do not unzip jars 
+#          -n DIRPREFIXSTRING            for mnemonic tempdir prefix
+#          -b                            for use in scripts/batch jobs
+#                                        ( verbose )
+# -------------------------------------------------------------------- 
+# credits/inspired by: http://unix.stackexchange.com/questions/4367/extracting-nested-zip-files
+# -------------------------------------------------------------------- 
+# Depends on:
+#   $_29C/_pn
+# --------------------------------------------------------------------
+# Rating: tone: tool used: rarely stable: y TBDs: y comments: uses recursion
+# --------------------------------------------------------------------
+
+# ====================================================================
+# RCS INFORMATION (do not touch fields bounded by $)
+# --------------------------------------------------------------------
+#     $Date: 2013/03/01 02:31:47 $   (GMT)
+# $Revision: 1.12 $
+#   $Author: rodmant $ (aka last changed by)
+#   $Locker: rodmant $
+#   $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/bin2/RCS/unzip_ear_recursively._m4,v $
+#      $Log: unzip_ear_recursively._m4,v $
+#      Revision 1.12  2013/03/01 02:31:47  rodmant
+#      ..
+#
+#      Revision 1.9  2013/02/16 02:51:51  rodmant
+#      *** empty log message ***
+# --------------------------------------------------------------------
+
+# ====================================================================
+# Copyright (c) 2012 Tom Rodman <Rodman.T.S@gmail.com>
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+# *****************************************************************
+# define env var dir-defs for our "uqjau tools"
+# *****************************************************************
+cd ${0%/*}/../../
+# $(dirname $0)
+  # cd 2 dirs up from ( ${0%/*} == $(dirname $0) )
+  # if  $0 has no "/"; 'source' below fails/we abort, that's OK (we do not support . in path)
+_29r=$PWD
+cd "$OLDPWD"
+
+cd ${0%/*}
+   # dirname of $0
+_29rev=${PWD##*/}
+   # Basename of dir below 'commands', 'scommands' or 'lib'; it contains the soft link
+   # to this script.
+cd "$OLDPWD"
+
+if ! test -f $_29r/package/$_29rev/main/etc/dirdefs; then
+  # create default dirdefs 
+  source $_29r/package/$_29rev/main/slib/seed_dirdefs.shinc
+else
+  source $_29r/package/$_29rev/main/etc/dirdefs
+    # not security risk if $0 is in correct commands dir
+    # dirdefs appends $_29rev suffix to some defs
+fi
+
+#--
+
+ourname=${0##*/}
+
+# ==================================================
+# Process optional parameters.
+# ==================================================
+
+opt_true=1 OPTIND=1
+  # OPTIND=1 only needed for 2nd and subsequent getopt invocations
+  # since shell's start up sets it to 1
+
+unset OPT_n OPT_J OPT_j OPT_b
+# OPT_j is supported but does nothing now
+while getopts :n:Jjb opt_char
+do
+   # Check for errors.
+   # echo "opt_char:[$opt_char] OPTARG:[${OPTARG:-}] OPTIND:[$OPTIND]"
+   #  $OPTIND is index of next arg to be processed (Ex: 1 == 1st arg)
+   case $opt_char in
+     \?) >&2 echo $ourname: unsupported option \(-$OPTARG\)
+         # echo;help
+         exit 3;
+     ;;
+     :) >&2 echo $ourname: missing argument for option \(-$OPTARG\)
+         # Unfortunately this only works if the switch is last arg 
+         # on command line.
+         # echo;help
+         exit 3;
+     ;;
+   esac
+
+   case ${OPTARG:-} in
+     -*)
+       echo $ourname: [$OPTARG] not supported as arg to [-$opt_char]
+       echo \ \ since it begins with -.
+       # echo;help
+       exit 3
+     ;;
+   esac
+
+   # save info in an "OPT_*" env var.
+   eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\""
+done
+
+shift $(( $OPTIND -1 ))
+unset opt_true opt_char
+
+if [[ -n ${OPT_J:-} ]];then
+  unset possible_jar_phrase
+  echo $ourname:WARNING:jars will not be unzipped.  >&2
+  sleep 1
+else
+  possible_jar_phrase="-o -iname *.jar"
+fi
+
+# #################################################################### 
+# Main procedure.
+# #################################################################### 
+
+_file=$1
+
+if [[ ${OSTYPE:-} = cygwin ]];then
+  _file="$(cygpath -au "$_file")"
+fi
+
+file="$($_29C/_pn "$_file")"
+  # want fully qualified pathname for clarity
+
+: ${_TMPD_PARENT:=~/tmp}
+dir_prefix=${OPT_n:-}
+tmpdir=$(mktemp -d "$_TMPD_PARENT/${dir_prefix:+${dir_prefix}_}unz.XXXX")
+  # trying to keep pathname short
+
+tmpdir=$tmpdir/$(basename $1)
+mkdir $tmpdir
+
+cd $tmpdir
+(
+set -x
+: PWD: $PWD
+unzip -q "$file"
+: recursive unzip started ..
+)
+
+while test -n \
+  "$(set -o noglob;find . -type f \
+        \( \
+        -iname '*.zip' -o \
+        -iname '*.ear' -o \
+        -iname '*.war' \
+        ${possible_jar_phrase:-} \
+        \) \
+        -exec sh -c '
+           set -e
+           z="$1"
+             # pathname to archive from find
+           cd "${z%/*}"                              
+             # cd to dir containing $z
+           z=${z##*/}                         
+             # $z is now the basename of archive
+
+           if [[ -a ${z}_ || -L ${z}_ ]];then
+             td=$(mktemp -d ./$z.XXXXXXX)
+           else
+             td=${z}_
+             mkdir $td
+           fi
+
+           [[ -r $z ]] || chmod +r "$z"
+             # oddly perms might be 000
+
+           cd "$td"
+             # unzip in new subdir to prevent unzip from clobbering files in CWD
+
+           if [[ $z =~ \\.jar$ ]];then
+             jar -xf ../"$z" 1>&2
+           else
+             unzip -q -- ../"$z" 1>&2 
+           fi
+
+           cd ..
+           rm -f "$z"
+           mv "$td" "$z"
+           echo 1
+                   ' dash_c_script '{}' \; )"
+                   # sh -c 'echo $0' # would echo out "dash_c_script"
+do :
+done
+
+chmod -R +r "$tmpdir"
+  # some files like MANIFEST.MF may have 000 perms
+
+if [[ -n ${OPT_b:-} ]];then
+  # batch mode
+  echo "$tmpdir"
+else
+  echo
+  echo "see: $tmpdir/"
+    # TBD: chg 'ear_cmp' so it does not need trailing slash, and delete it
+fi

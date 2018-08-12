@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+
+# -------------------------------------------------------------------
+# Synopsis: List of non random basenames. For testing file and dir
+# purge scripts.
+# --------------------------------------------------------------------
+# Usage: ourname [-r]
+# --------------------------------------------------------------------
+# See also function: _rand_basename
+
+# *****************************************************************
+# define env var dir-defs for our "uqjau tools"
+# *****************************************************************
+cd ${0%/*}/../../
+# $(dirname $0)
+  # cd 2 dirs up from ( ${0%/*} == $(dirname $0) )
+  # if  $0 has no "/"; 'source' below fails/we abort, that's OK (we do not support . in path)
+_29r=$PWD
+cd "$OLDPWD"
+
+cd ${0%/*}
+   # dirname of $0
+_29rev=${PWD##*/}
+   # Basename of dir below 'commands', 'scommands' or 'lib'; it contains the soft link
+   # to this script.
+cd "$OLDPWD"
+
+if ! test -f $_29r/package/$_29rev/main/etc/dirdefs; then
+  # create default dirdefs 
+  source $_29r/package/$_29rev/main/slib/seed_dirdefs.shinc
+else
+  source $_29r/package/$_29rev/main/etc/dirdefs
+    # not security risk if $0 is in correct commands dir
+    # dirdefs appends $_29rev suffix to some defs
+fi
+
+# --
+# main
+
+_list()
+{
+cat <<\_EOHD_
+  $PATH
+  ${PATH}  
+  $HOME${HOME}
+  $(date)   
+  `date`          
+  x=123 
+  `pwd`
+  $(pwd -P)
+  eval echo $PATH       
+  `eval echo $PATH`
+  $$(date)  
+  hi;hi:ho::
+  \\\\\ z   
+_EOHD_
+
+}
+
+if [[ ${1:-} == -r ]];then
+  shift
+  _list | sed -eG|$_29c/paragraph-random 
+else
+  _list
+fi

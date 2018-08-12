@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+set -eu
+
+# --------------------------------------------------------------------
+# Synopsis: cat files w/simple header and footer
+# --------------------------------------------------------------------
+# Usage: $ourname FILE [FILE]...
+# --------------------------------------------------------------------
+# Rating: tone: handy tool used: yes stable: y comments: old but stable bash/awk code
+# -------------------------------------------------------------------- 
+
+# ***************************************************************************
+# $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/bin/RCS/frf._m4,v $
+# $Date: 2013/08/30 02:57:37 $
+# $Revision: 1.10 $    Last Chgd by:  $Author: rodmant $
+# ***************************************************************************
+
+# ====================================================================
+# Copyright (c) 2009, 2011 _Tom_Rodman_email
+# --------------------------------------------------------------------
+
+# -- Software License --
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# ---
+
+origargs="$@"
+
+_pathfix()
+{
+  local MYNAME=_pathfix
+  case $# in
+    0)set .
+    ;;
+    1)
+    ;;
+    *)
+      echo "$MYNAME: expecting 1 arg, got: [$*]"
+      return 1
+    ;;
+  esac
+  local path=${1%/} #strip a single right side "/"
+  if test -d "$path" ; then
+    pushd "$path" >/dev/null ; echo "$PWD"; popd >/dev/null
+    return 0
+  elif test -e "$path" ; then
+    local DIRNAME=$(dirname "$path") BASENAME=${path##*[\\/]}
+    if pushd $DIRNAME >/dev/null
+    then
+      echo "$PWD/$BASENAME" ; popd >/dev/null
+    else
+      echo "$MYNAME: $DIRNAME can not be cd'd to"
+      return 1
+    fi
+  else
+    echo "$MYNAME: $path does not exist" >&2
+    return 1
+  fi
+}
+
+## main
+
+Header=""
+while getopts h: f
+do
+ case $f in
+   h)Header=$OPTARG ;;
+ esac
+done
+shift $(( $OPTIND - 1 ))
+
+set -e ## abort for commands which return nonzero exit status 
+
+for f 
+do
+
+  # 'test -s' is not good enough for files like /proc/cpuinfo
+  if ! head --bytes=1 "$f" >/dev/null
+  then 
+    continue
+    #TBD handle empty or missing files better??
+  fi
+
+  _pathfix "$f" | awk '
+  BEGIN{ MIN_WIDTH=75 ; MIN_WING_WIDTH=10;SPACE_OFFSET=1;Header="'"$Header"'" } 
+
+  {
+     path=$0
+
+     if (Header != "") 
+       {
+        len=length(Header) 
+        title=Header
+       }
+     else
+       {len=length(path);title=path }
+
+     width=len + 2*SPACE_OFFSET + 2*MIN_WING_WIDTH
+     if(width >= MIN_WIDTH ){
+       wing_width= MIN_WING_WIDTH
+     }else{
+       width=MIN_WIDTH
+       wing_width= int ((MIN_WIDTH - 2*SPACE_OFFSET - len)/2  +.1 )
+     }
+     
+
+    for(i=1;i<=wing_width;i++){
+      bottom_wing=bottom_wing sprintf("^") 
+      top_wing=top_wing sprintf("v") 
+    }
+
+    #print topline
+    printf "%s %s %s\n",top_wing,title,top_wing
+    job=sprintf ("cat \042%s\042",path);
+    system(job)
+    printf "%s %s %s\n",bottom_wing,title,bottom_wing
+    #print bottomline
+
+  }
+' 
+  echo
+done
