@@ -26,12 +26,12 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 # ---
 
-# -------------------------------------------------------------------- 
+# --------------------------------------------------------------------
 # _pdir_basename_abs(): to return the basename of the parent dir for a pathname:
 #   depends on:
 #     _dotted_pathname , _pdir_basename_by_cd, _pdir_basename_by_pn_parse
 #   used by: _29R_DIRDEF2
-# -------------------------------------------------------------------- 
+# --------------------------------------------------------------------
 
 _dotted_pathname()
 {
@@ -98,7 +98,7 @@ _pdir_basename_abs()
     # remove slash at end if there
 
   if _dotted_pathname "$pn";then
-    _pdir_basename_by_cd       "$pn" 
+    _pdir_basename_by_cd       "$pn"
   else
     _pdir_basename_by_pn_parse "$pn"
   fi
@@ -112,7 +112,7 @@ _pdir_basename_abs()
 ourpathname=${BASH_SOURCE[0]:-${0}}
 
 # For newer bash, ourpathname is ${BASH_SOURCE[0]}:
-#   Goal: define dirdefs even if we are being sourced;  
+#   Goal: define dirdefs even if we are being sourced;
 #   this requires ${BASH_SOURCE[0]} be supported by bash.
 #   Then, AFAIK, ${0} == ${BASH_SOURCE[0]}, unless we're being sourced.
 
@@ -126,10 +126,10 @@ cd "$OLDPWD"
 #             }
 
 unset ourpathname
-unset -f _pdir_basename_abs _dotted_pathname _pdir_basename_by_cd _pdir_basename_by_pn_parse 
+unset -f _pdir_basename_abs _dotted_pathname _pdir_basename_by_cd _pdir_basename_by_pn_parse
 
 if ! test -f $_29r/package/$_29rev/main/etc/dirdefs; then
-  # create default dirdefs 
+  # create default dirdefs
   source $_29r/package/$_29rev/main/slib/seed_dirdefs.shinc
 else
   source $_29r/package/$_29rev/main/etc/dirdefs
@@ -174,12 +174,13 @@ _untar_pkg()
   # determine compression type from tarfile extension
   # -------------------------------------------------------------------- 
   local exten=${tarfile##*.}
-  local uncompressSW=z
+  local uncompressSW=
+    # Newer tar can figure out format by itself.
   case $exten in
     bz2)  
       uncompressSW=j
     ;;
-    tar)
+    gz|tgz|tar)
       uncompressSW=""
     ;;
   esac

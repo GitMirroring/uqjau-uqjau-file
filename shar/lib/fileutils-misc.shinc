@@ -118,11 +118,6 @@ ____eohd
 
   local SORT
 
-  # toss soon:
-    # [[ -n ${OPT_s:-} ]] &&
-    #   SORT="sort ${OPT_r:+-r} -k3,3n" ||
-    #   SORT="sort ${OPT_r:+-r} -k1,1"
-
   [[ -n ${OPT_s:-} ]] &&
     SORT="sort -k3,3${OPT_r:+r}n" ||
     SORT="sort -k1,1${OPT_r:+r}"
@@ -577,16 +572,26 @@ _vwg() {
 
     SYNOPSIS
 
-    ourname URL...
+        ourname [OPTIONS] URL...
 
-    wget given URL, by default change source by converting
-    to markdown text via pandoc,
-    and open in vim /unless shell redirection detected/.
+    DESCRIPTION
+
+        wget given URL, by default change source by converting
+        to markdown text via pandoc,
+        and open in vim /unless shell redirection detected/.
 
     OPTIONS
-    -r          Omit pandoc filtering of wget output.
-    -l          Use lynx -dump instead of pandoc.
-    -E          Do not use editor to display results.
+        -r          
+            Omit pandoc filtering of wget output.
+        -l          
+            Use lynx -dump instead of pandoc.
+        -E          
+            Do not use editor to display results.
+        -c
+            Enclose results in {{{ }}}.
+
+        -V
+            Terse / quiet. "set -x" not used.
 
     RATING
     tone: tool used: often stable: y notable: y
@@ -605,8 +610,8 @@ ____eohd
         OPTIND=1
           # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
 
-        OPT_o= OPT_r= OPT_E= OPT_V= OPT_f= OPT_l=
-        while getopts orEVfl opt_char
+        OPT_o= OPT_r= OPT_E= OPT_V= OPT_l= OPT_c=
+        while getopts orEVlc opt_char
         do
            # save info in an "OPT_*" env var.
            [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
@@ -658,13 +663,13 @@ ____eohd
           local url
           for url in "$@";do
 
+            [[ -z $OPT_c ]] || echo "$url {{{"
+
             set -- "$url"
             ## wget and pandoc invoked here:
             (
               set -e
               [[ -n $OPT_V ]] || set -x
-
-              [[ -z $OPT_f ]] || : " $url"
 
               if [[ -n $OPT_o ]];then
                 wget_log=$(mktemp ~/tmp/$FUNCNAME.wget_log.XXX)
@@ -688,15 +693,18 @@ ____eohd
                 WGETOUTF_FINAL=$WGETOUTF
               fi
 
+              : @@@ Final Output
+
               if [[ -z $OPT_l ]];then
-                _html2markdown ${OPT_f:+-f}     < $WGETOUTF_FINAL
+                # _html2markdown ${OPT_f:+-f}     < $WGETOUTF_FINAL
+                _html2markdown                    < $WGETOUTF_FINAL
               else
                 command lynx -dump -force_html -stdin < $WGETOUTF_FINAL
               fi
 
-              [[ -z $OPT_f ]] || : " $url"
-
               rm -f $WGETOUTF ${WGETOUTF2:-}
+
+              [[ -z $OPT_c ]] || echo "end: $url }}}"
              ) 2>&1
 
            done
@@ -790,14 +798,35 @@ _html2markdown() {
 
     : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
     : expects STDIN is HTML
+
+    <<\____eohd
+    SYNOPSIS
+
+    OPTIONS
+        -V
+                Non verbose
+ 
+        -w
+                Use w3m instead of pandoc. Almost never used.
+
+        -D
+                Ddebug/do not cleanup tempfile.
+    DESCRIPTION
+
+    ENV
+        markdown_colums
+            Maximum columns in pandoc markdown output.
+
+____eohd
+
     local HTML=$(mktemp ~/tmp/$FUNCNAME.HTML.STDIN.XXXXX)
 
     local opt_true=1 opt_char badOpt=
     OPTIND=1
       # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
 
-    local OPT_V= OPT_w= OPT_D= OPT_f
-    while getopts vwDf opt_char
+    local OPT_V= OPT_w= OPT_D=
+    while getopts VwD opt_char
     do
        # save info in an "OPT_*" env var.
        [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
@@ -810,6 +839,7 @@ _html2markdown() {
 
     (
         [[ -n $OPT_V ]] || set -x
+
         set -e
 
         : saving HTML to $HTML
@@ -827,7 +857,7 @@ _html2markdown() {
 
         # PANDOC_SETTINGS=markdown-raw_html-link_attributes-escaped_line_breaks-grid_tables
         PANDOC_SETTINGS=markdown-raw_html-link_attributes-escaped_line_breaks
-        markdown_colums_def=140
+        markdown_colums_def=1400
         if ! pandoc -f html \
                 -t $PANDOC_SETTINGS \
                 --columns=${markdown_colums:-$markdown_colums_def} < $HTML
@@ -1289,12 +1319,13 @@ _man2text() {
 
 _istextfile_perl() {
 
-  : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
-  : False positives: thinks some pdf files are text.
-  (
-  set -u
-  perl -ne '$istext = 1 if (-T "$ARGV" ); END { $? = 1 unless($istext); }' $1
-  )
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    : False positives: thinks some pdf files are text.
+    (
+        set -u
+        perl -ne '$istext = 1 if (-T "$ARGV" ); END { $? = 1 unless($istext); }' "$1"
+    )
+    : end: '_istextfile_perl()'
 }
 
 _istextfile() {
@@ -1750,6 +1781,7 @@ _tar_dir_() {
         -d ARCHIVE_PARENTDIR_PATHNAME
         -l .................. do not echo archive name, but show archive w/ls -log
         -q .................. Do NOT create archive. Echo archive name and exit.
+        -O .................. Pass --one-file-system to tar
 
         chg the archive file naming:
         -D .................. adds date string
@@ -1795,8 +1827,8 @@ ____eohd
         opt_true=1 OPTIND=1
          # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
 
-        local OPT_v OPT_p OPT_l OPT_q= OPT_b OPT_D OPT_H OPT_d OPT_R OPT_a OPT_t=
-        while getopts :vp:lqbDHd:R:a:t: opt_char
+        local OPT_v OPT_p OPT_l OPT_q= OPT_b OPT_D OPT_H OPT_d OPT_R OPT_a OPT_t= OPT_O=
+        while getopts :vp:lqbDHd:R:a:t:O opt_char
         do
            # save info in an "OPT_*" env var.
            test "$opt_char" != \? && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
@@ -1812,12 +1844,13 @@ ____eohd
 
             $FUNCNAME \
               ${OPT_v:+-v} \
-              ${OPT_p:+-p "$OPT_p"}  \
               ${OPT_l:+-l} \
               ${OPT_q:+-q} \
               ${OPT_b:+-b} \
               ${OPT_D:+-D} \
               ${OPT_H:+-H} \
+              ${OPT_O:+-O} \
+              ${OPT_p:+-p "$OPT_p"}  \
               ${OPT_d:+-d "$OPT_d"}  \
               ${OPT_R:+-R "$OPT_R"}  \
               ${OPT_a:+-a "$OPT_a"}  \
@@ -1890,7 +1923,7 @@ ____eohd
             ) >&2
         fi
 
-        if tar -zcf "$archive" -C "$(dirname "$pn")" "$(basename $pn)" ;then
+        if tar ${OPT_O:+--one-file-system} -zcf "$archive" -C "$(dirname "$pn")" "$(basename $pn)" ;then
             retval=0
         else
             retval=$?
@@ -2136,11 +2169,13 @@ _find_ig() {
 
     <<\____eohd
     SYNOPSIS
+
         Find files ignoring a default set defined by
         some regexs in the bash array _ignore_find_regex_array
         defined by sourcing a config file or files (search on 'source').
 
     OPTIONS
+
         -c FIND_CODE
             To understand, search this function for FIND_CODE.
 
@@ -2152,6 +2187,7 @@ _find_ig() {
             Include sym links. To understand, search this function for FILE_TYPE.
 
     DESCRIPTION
+
         Pretty confusing hack / needs rethinking / redsign!
     
         To grok, search for 
@@ -2163,10 +2199,12 @@ _find_ig() {
         ex
             _fi ~ -regex '.*/\(Mail\|tmp\|\.git\|\.stack\|\.local\|\.cache\|mailcheck\|ringlead-products\|hbash\|\.gem\)' -prune -o
                 # Where regex matches a directory.
+    FILES
+        true; less $(locate localFileNamingConventions.shinc.sed-src\$) ###
 
+    RELATED
+        "_allmycode()" which makes null delim list of my code (text file find).
 ____eohd
-
-    : See also "_all_my_code()".
 
     (
         set -eu
@@ -2706,6 +2744,15 @@ _md5sum_symlink() {
     : :end '_md5sum_symlink()'
 }
 
+_Pr() {
+
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    _pr -o "lsskip hostnameskip xtraceskip" "$@"
+
+    : end: '_Pr()'
+}
+
 _pr() {
     : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
 
@@ -2727,6 +2774,10 @@ _pr() {
 
         Above literals may be in a space delimited list as a single argument to
         the -o.
+
+    EXAMPLE
+
+        _pr -o "lsskip hostnameskip xtraceskip" $const 
 
 ____eohd
 
@@ -2766,12 +2817,11 @@ ____eohd
         if [[ -s $f ]];then
 
             _pathname_canonical_filereport ${xtraceskip:+-X} ${hostnameskip:+-H} ${lsskip:+-L} ${curlyskip:+-B} "$f"
-
-            echo
         else
-            echo "$FUNCNAME:WARNING:skipping [$f] because it is empty or non existent.\n"
-            echo
+            echo "$FUNCNAME:WARNING:skipping [$f] because it is empty or non existent."
         fi
+
+        echo
 
     done 2>&1
 
@@ -2959,9 +3009,15 @@ hostnameshort() {
 
     HARDCODED: File pathname $source_this set in this sub.  You make a vim "leader" to source file: $source_this
                hint:       :/source_this=
+
+    TESTS
+        true :tst ;(set -eu;cd /usr/local/share/3reu/7Rq/package/cur/file-prod/shar/lib; _mk) && _shaf && 2v '/tmp/foo#bar'
+
+        true :t2  ;(set -eu;cd /usr/local/share/3reu/7Rq/package/cur/file-prod/shar/lib; _mk) && _shaf && 2v -i '/tmp/foo#bar' <<< asdf ; set +x
 ____eohd
 
     (
+        echo $FUNCNAME got args $* >&2
         set -eu
         local opt_true=1 opt_char badOpt=
         OPTIND=1
@@ -2976,7 +3032,14 @@ ____eohd
         done
         shift $(( $OPTIND -1 ))
 
+        if [[ -n $OPT_i ]];then
+            OPT_i=$( _toascii <<< "$OPT_i" |string2SafeFilename )
+        fi
+
         [[ -z $badOpt ]] || { : help; return 1 ; }
+
+        type -t _getMyTmpDir > /dev/null || source ${_lib:-$_29lib}/corefunctions_interact_or_noninteract_shell.shinc 
+            : TODO/review corefunctions_interact_or_noninteract_shell.shinc purpose
 
         escape_pn_for_vim_cmd() {
             local pn=$1
@@ -3065,8 +3128,10 @@ ____eohd
                 tee $tmpf
             fi
             (
+                : codebm:1sxg
+                echo $vim_cmd $( escape_pn_for_vim_cmd "$tmpf" ) |tee $source_this
                 set -x
-                echo $vim_cmd "$tmpf" |tee $source_this
+                wc --lines --words --bytes --max-line-length < "$tmpf" >&2
                 : less_ "$tmpf"
             )
         fi
@@ -3636,20 +3701,23 @@ ____eohd
 }
 
 _tardeepbytagfiles() {
-    : : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
 
     <<\____eohd
     SYNOPSIS
-        ourname -a BACKUP_DEST_DIR  ROOT_DIR_FOR_FIND...
+        ourname [-a BACKUP_DEST_DIR]  ROOT_DIR_FOR_FIND...
         
     DESCRIPTION
 
-        Find all dirs below ROOT_DIR_FOR_FIND with the empty DIR_TO_BACKUP_TAGFILE file.
+        Creates tar archives, based on
+        finding all dirs below ROOT_DIR_FOR_FIND with the empty DIR_TO_BACKUP_TAGFILE file.
         One tar archive made per "tagged" directory; archive saved to BACKUP_DEST_DIR. 
 
         'find' given -mount switch so it stays in current filesystem.
 
         Tar archives auto named verbosely to reflect content.
+
+        BACKUP_DEST_DIR default is current dir.
 
     FILES
         locate '\._tardeep$'    ###  0 byte
@@ -3663,6 +3731,8 @@ _tardeepbytagfiles() {
         _tar_dir_: creating [/usr/local/share/3reu/rsyncremote-bycron/zq3q._pn,,home,,rodmant,,spool,,alerts.tar.gz]
         /usr/local/share/3reu/rsyncremote-bycron/zq3q._pn,,home,,rodmant,,spool,,alerts.tar.gz
 
+        # Suggest this tool be called in a BACKUP_DEST_DIR/makefile
+
     RELATED
         rsync-tar-collection-by-dirname-rule
 
@@ -3674,8 +3744,8 @@ ____eohd
         OPTIND=1
           # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
 
-        local OPT_a=
-        while getopts a: opt_char                               # no leading : => normal getopts error reporting
+        local OPT_a= OPT_O=
+        while getopts a:O opt_char                               # no leading : => normal getopts error reporting
         do
             # save info in an "OPT_*" env var.
             [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
@@ -3690,7 +3760,13 @@ ____eohd
 
         ## main
         set -eu
-        archives_dir=$OPT_a
+        if [[ -n $OPT_a ]];then
+            type -t _realpath > /dev/null || source $_29lib/corefunctions_interact_or_noninteract_shell.shinc
+            archives_dir=$( _realpath "$OPT_a" )
+        else
+            archives_dir="$PWD"
+        fi
+
         mkdir -p "$archives_dir"
         [[ -d $archives_dir ]] || { echo "$FUNCNAME:ERROR [$archives_dir] is not a directory." >&2; return 1; }
 
@@ -3700,10 +3776,14 @@ ____eohd
 
             : 'find . -type f' does not find directories, only finds files.
             set -o pipefail
-            find . -mount -type f -name "$DIR_TO_BACKUP_TAGFILE" |
+            find . \
+                -mount \
+                -name tmp -prune \
+                -o -name Mail -prune \
+                -o \( -type f -name "$DIR_TO_BACKUP_TAGFILE" -print \) |
             while read -r file;do
                 dir=$(dirname "$file")
-                _tar_dir_ -v -d "$archives_dir" "$dir"
+                _tar_dir_ -v -d "$archives_dir" ${OPT_O:+-O}  "$dir"
                 echo
             done
 
@@ -3715,11 +3795,12 @@ ____eohd
 }
 
 rsync-tar-collection-by-dirname-rule() {
-    : personal function, _func_ok2unset_
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
 
     <<\____eohd
     SYNOPSIS
         ourname DIR...
+            ( Where DIR is searched recursively for "archive collection directories". )
 
     DESCRIPTION
         For offsite rsync backup.
@@ -3735,7 +3816,7 @@ rsync-tar-collection-by-dirname-rule() {
         Depends on existence of "archive collection directories", which may be filled with tar
         archives by _tardeepbytagfiles.
 
-            i.g.:
+            e.g.:
                 _tardeepbytagfiles -a /usr/local/share/3reu/rsyncremote-bycron/ ~ /usr/local/etc/
 
         Search for "archive collection directories" -- by convention these have a
@@ -3800,6 +3881,330 @@ _rm() {
 }
 _rmfiles_buttmptarbu() {  _rm "$@"; }
 
+_rmc() {
+    : personal function, _func_ok2unset_
+
+    <<\____eohd
+    SYNOPSIS
+
+    DESCRIPTION
+
+____eohd
+
+    _rmcm --leave_whitespace_only_lines "$@"
+
+    return
+    : end: '_rmc()'
+}
+
+_recutil_rm_empty_fields() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+    SYNOPSIS
+
+    DESCRIPTION
+        Delete truly empty fields.  Accomodate multiline fields.
+
+____eohd
+
+    perl  -e '
+        my $file_to_stg = do { local $/; <STDIN> };  # :perl:slurp:idiom
+    
+        $file_to_stg =~  s{
+    
+            (^\w+:\n)+
+    
+            (\w+:.*?\n)
+    
+        }{$2}msgx;
+
+        # corner case: last field in record is empty.
+        $file_to_stg =~  s{
+    
+            (^\w+:\n\n)+
+    
+        }{\n}msgx;
+
+
+        # corner case at EOF
+        $file_to_stg =~  s{
+
+            (^\w+:\n)+
+
+            \Z
+
+            }{}msgx;
+    
+        print $file_to_stg;
+    
+    '
+
+    return
+    : end: '_recutil_rm_empty_fields()'
+}
+_ruef() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    _recutil_rm_empty_fields "$@"
+}
+
+_gpg2_encrypt_files() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+    SYNOPSIS
+        ourname FILE...
+
+    DESCRIPTION
+        Encrypt file, validate, then delete original.
+
+____eohd
+
+    (
+        set -eu
+
+        for file; do
+
+            if ! [[ -s $file ]];then
+                echo "$FUNCNAME:ERROR: [$file] not substantial / aborting." >&2
+                : Keep it simple / worse is better.
+                return 1
+            fi
+
+            orig_sum=$( sha512sum  < $file )
+
+            file_out="$file.gpg"
+
+            if [[ -f "$file_out" ]];then
+                file_out=$(mktemp $file.XXX.gpg)
+                rm -f "$file_out"
+            fi
+
+            : MAIN STEP
+            set -o noclobber
+            (
+                set -x
+                gpg2 --output -  \
+                    --encrypt "$file" > "$file_out"
+            )
+
+            done_sum=$( gpg2 -d $file_out|sha512sum  )
+
+            if ! [[ $orig_sum == $done_sum ]];then
+                return 1
+            fi
+
+            ( set -x; rm -f "$file" )
+            echo
+            ls -log $file_out
+            echo
+            
+        done
+    )
+
+    return
+    : end: '_gpg2_encrypt_files()'
+}
+
+_find-sha1_rsync.net_filt() {
+
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    # echo arg1: "[${1:-}]" XXXXXXXXXXXXXXXXXXXXXXXXXXXX
+    <<\____eohd
+    SYNOPSIS
+
+        ( RSYNC_dot_NET_find_and_chksum_job; : 'see example below for the custom find command.' ) | ourname
+
+    DESCRIPTION
+
+        A filter. See below for expected STDIN.
+        STDOUT is a sorted list of 1 line records, for example: 
+
+            wigp-cts_20180407/Editing/sections-from-live/01 Dave-1.1.webm da62ed4730a24d2f6d48ac8cd3686955e262dd57
+            wigp-cts_20180407/Editing/sections-from-live/02 Josh-1.1-missing da39a3ee5e6b4b0d3255bfef95601890afd80709
+        
+        Suggested naming, so can find the files weeks later:
+
+            ourname < TXTDATA > foo.pncsums4budiff
+
+    STDIN 
+
+        Custom rsync.net format with two lines per pathname -- checksum record.
+        Made for a special remote ssh/find/checksum  command on rsync.net;
+        model this remote ssh/find/checksum command after below example:
+
+        e.g.
+            + pwd
+            /home/rodmant
+            + date
+            Thu Dec 20 05:43:03 CST 2018
+            + ssh 9057@usw-s009.rsync.net 'find wigp-cts_20180407  -type f -print -execdir sha1 "{}" \;'
+            wigp-cts_20180407/Capture2.JPG
+            SHA1 (Capture2.JPG) = e0c89f51373044b477419c0743bd969489c9ea47
+            wigp-cts_20180407/Thumbs.db
+            SHA1 (Thumbs.db) = 6d3d579f4348171e4c5fb32d3dc20e90dff419d0
+            wigp-cts_20180407/Input_Recordings - Video from each of two camcorders/Follows Projector Slides -- HDMI/Green Party Training_HDMI_001_0.mp4
+            SHA1 (Green Party Training_HDMI_001_0.mp4) = 3b3cab990b5610447210946550531eb35fdcc806
+
+    RELATED
+        _findfile_checksum()
+
+____eohd
+
+    (
+        testdata=$( sed 's/^        //' <<\________endhdoc
+        wigp-cts_20180407/Editing/camera-input.kdenlive
+        SHA1 (camera-input.kdenlive) = 6c4bb0d2f819704840d09931673a1ab604b2b045
+        wigp-cts_20180407/Editing/draft-001.webm.txt
+        SHA1 (draft-001.webm.txt) = b39037d077ee21c19e40cea35ac8b86e7f9f7d37
+        wigp-cts_20180407/Editing/README.md
+        SHA1 (README.md) = c37b7327b8f75c296a91b60f2b7e509b974a84b9
+________endhdoc
+        )
+
+        main_funct=$FUNCNAME
+        # echo arg1: "[${1:-}]" xxx main_funct: $main_funct  "/$testdata/"
+
+        _selftest() {
+
+            (
+                set -u
+                # echo SSSSSSSSSSSSSS "$testdata"
+                echo "$testdata"| $main_funct
+            )
+            return
+        }
+
+        # echo khakja /${1:-}/
+        # set -x
+
+        if [[ ${1:-} == selftest ]];then
+            _selftest
+            # echo aaaaaaaaahjkjhkj /${1:-}/  testdata: /"$testdata"/
+            # set -x
+            return 5
+        fi
+    )
+
+    if [[ $? == 5 ]];then
+        : self test done
+        return
+    fi
+
+    # echo ho
+    (
+        : main filter
+        set -eu
+        set -o pipefail
+        perl -ne '
+        
+            # print "kajlka $_";
+        
+            if (m{^SHA1 \(.* = ([a-z0-9]+$)}) {
+                # As in "SHA1 (README.md) = c37b7327b8f75c296a91b60f2b7e509b974a84b9".
+                $sum =  $1;
+                printf "%s %s\n", $pathname, $sum if ($sum);
+            }
+            else {
+                # As in "wigp-cts_20180407/Editing/README.md".
+                $pathname = $_;
+                chomp $pathname;
+                $sum = undef;
+            }
+        
+        ' | LANG=en_US.utf8 LC_COLLATE=C    sort
+    )
+    return
+
+    : end '_find-sha1_rsync.net_filt()'
+}
+
+_findfile_checksum() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+    SYNOPSIS
+        ourname [DIR]...
+
+    DESCRIPTION
+        Find all files and show their checksums.
+
+    EXAMPLE OUTPUT
+
+        wigp-cts_20180407/a. Cannon Video Capture/Canon G40 DF/MVI_0764.MP4 305f08d56d368b6f15eb2bfa1dcd26da952bc257
+        wigp-cts_20180407/a. Cannon Video Capture/Canon G40 DF/MVI_0765.MP4 375a5be517905837eee93f82ea02e7e1ef4318f7
+        wigp-cts_20180407/a. Cannon Video Capture/Canon G40 DF/MVI_0766.MP4 a301de581ac96067cd09759b08eb784437c0941f
+        wigp-cts_20180407/AGENDA - Green Campaign Training School.docx fb380e30d5f5c376ae7e2d700485853eef0c1a84
+        wigp-cts_20180407/b. YouTube Download/Sling Broadcast/Green Party Training School.mp4 b0cbbb5d37c7d07c5a8134923e5e8feeda4bb655
+        wigp-cts_20180407/b. YouTube Download/Vidiu Download/Daniel Folkman Live Stream.mp4 56fcbab80761b2904fe2cb9b48cf687f4afe4e22
+        wigp-cts_20180407/b. YouTube Download/YouTube URL for the SlingStudio and Vidiu live stream broadcasts.docx 0160f479d9bfa3bff67972d8944bf69c7fb2bb30
+        wigp-cts_20180407/Capture2.JPG e0c89f51373044b477419c0743bd969489c9ea47
+
+    RELATED
+       _find-sha1_rsync.net_filt()
+ 
+____eohd
+
+    (
+        set -eu
+        set -o pipefail
+        nice -n 19 find "${@:-.}" -type f -printf '%p ' -execdir sha1sum '{}' ';'|
+        perl -pe 's{ +\./.*}{};'|
+        LANG=en_US.utf8 LC_COLLATE=C    sort
+    )
+
+    return
+    : end: '_findfile_checksum()'
+}
+_filescksum() { 
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+    _findfile_checksum "$@"
+}
+
+_emailsample() {
+    : _func_ok2unset_ Source is in a _29r ".shinc" lib file, so usable for interactive shell or script.
+
+    <<\____eohd
+
+    SYNOPSIS
+
+        ourname <-DAYS|+DAYS>
+
+    DESCRIPTION
+
+        _shof recent or old email, time sorted to STDOUT.
+
+____eohd
+
+    (
+        set -o pipefail
+        set -eu
+
+        if ! [[ ${1:--100} =~ ^[+-][0-9]+$ ]];then
+            echo $FUNCNAME:usage: 'ourname <-DAYS|+DAYS>' >&2
+            return 1
+        fi
+
+        days=$1
+
+        # set +e
+        (
+            set -x;
+            nice -n 19 find ~/Mail  -type f -not -empty -mtime $days \
+                \( -name "[0-9]*[0-9]" -o  -name "[0-9]" \)\
+                -printf '%T@ %p\000'
+        ) |
+        nice -n 19 sort -z -k 1 -rn |
+        nice -n 19 sed -z 's/^[^ ]* //' |
+        nice -n 19 xargs -0 _shof 
+        # echo $FUNCNAME: ${PIPESTATUS[*]} > &2
+    )
+
+    return
+    : end: '_emailsample()'
+}
+
 ## entry point
 
 return 0 2>/dev/null || true
@@ -3850,6 +4255,7 @@ if [[                                                       \
       || $ourname == _pathnameAsFilename                    \
       || $ourname == pb                                     \
       || $ourname == _pr                                    \
+      || $ourname == _Pr                                    \
       || $ourname == sf                                     \
       || $ourname == _shof                                  \
       || $ourname == _show_file_as_text                     \
@@ -3882,6 +4288,12 @@ if [[                                                       \
       || $ourname == _rmfiles_buttmptarbu                   \
       || $ourname == _rotationtag                           \
       || $ourname == rsync-tar-collection-by-dirname-rule   \
+      || $ourname == _recutil_rm_empty_fields               \
+      || $ourname == _ruef                                  \
+      || $ourname == _findfile_checksum                     \
+      || $ourname == _filescksum                            \
+      || $ourname == _emailsample                           \
+      || $ourname == _rmc                                   \
                                                             \
     ]] ;then
 

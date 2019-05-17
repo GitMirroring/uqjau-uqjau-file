@@ -65,12 +65,13 @@ _untar_pkg()
   # determine compression type from tarfile extension
   # -------------------------------------------------------------------- 
   local exten=${tarfile##*.}
-  local uncompressSW=z
+  local uncompressSW=
+    # Newer tar can figure out format by itself.
   case $exten in
     bz2)  
       uncompressSW=j
     ;;
-    tar)
+    gz|tgz|tar)
       uncompressSW=""
     ;;
   esac
