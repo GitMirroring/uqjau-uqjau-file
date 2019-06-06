@@ -477,7 +477,8 @@ _ar_bashf() {
         ourname FUNCTION_NAME
     DESCRIPTION
         Extract bash function from file.  The functions code layout must comply with assumptions in this script.
-
+    TAGS
+        :bash:function:ar:extract:function grep:
 ____eohd
 
     (
@@ -498,7 +499,7 @@ ____eohd
             our $function;
             my $found_end_mark, $is_started;
 
-            if (m{^\s*[#:]\s+:?end:?\s*\047?${function}(\(\)\)?\s*$}) {
+            if (m{^\s*[#:]\s+:?end:?\s*\047?${function}(\(\)\047?)?\s*$}) {
                 # TODO/FIXME above regex munged/needs testing/repair
 
                 $found_end_mark = 1;
@@ -2134,10 +2135,7 @@ _find_ig() {
 
     <<\____eohd
     SYNOPSIS
-
-        Find files ignoring a default set defined by
-        some regexs in the bash array _ignore_find_regex_array
-        defined by sourcing a config file or files (search on 'source').
+        ourname [OPTIONS]
 
     OPTIONS
 
@@ -2151,8 +2149,20 @@ _find_ig() {
         -l
             Include sym links. To understand, search this function for FILE_TYPE.
 
+    DESIGN
+        Goal was to identify files for backup or uqjau packaging??
+
+        -v
+            This catches both junk files and some "good" files like RCS ,v files.
+
     DESCRIPTION
 
+        If output is redirected, then output is null delimited "print0" find list;
+        if output is terminal then is \n delimited.
+
+        Find files ignoring a default set defined by
+        some regexs in the bash array _ignore_find_regex_array
+        defined by sourcing a config file or files (search on 'source').
         Pretty confusing hack / needs rethinking / redsign!
     
         To grok, search for 
@@ -2167,7 +2177,8 @@ _find_ig() {
     FILES
         true; less $(locate localFileNamingConventions.shinc.sed-src\$) ###
 
-    RELATED
+    RELATED or DEPENDENT
+        "_clup()"
         "_allmycode()" which makes null delim list of my code (text file find).
 ____eohd
 
@@ -2201,7 +2212,9 @@ ____eohd
         fi
 
         ## Set _ignore_find_regex_array[].
+        _ignore_find_regex_array=()
 
+        : FIXME/TODO -- add check for not found
         shopt -s nullglob # don't echo unmatched globs
         source ${_t:-$_29t}/iBASHrc/svars/{localFileNamingConventions.[s]hinc,*/{localFileNamingConventions.[s]hinc,*/{localFileNamingConventions.[s]hinc,*/{localFileNamingConventions.[s]hinc,*/{localFileNamingConventions.[s]hinc,*/{localFileNamingConventions.[s]hinc,*/localFileNamingConventions.[s]hinc}}}}}}
         shopt -u nullglob
@@ -2224,7 +2237,6 @@ ____eohd
         else
             : OPT_v is set. '-v => list the ignores'
             
-            shift
             [[ -n ${_QUIET:-} ]] || set -x
 
             find "${@:-.}" \
@@ -3748,10 +3760,13 @@ rsync-tar-collection-by-dirname-rule() {
 
     <<\____eohd
     SYNOPSIS
+
         ourname DIR...
-            ( Where DIR is searched recursively for "archive collection directories". )
+            Where DIR is recursively searched for DIRNAME_TO_FIND. DIRNAME_TO_FIND is
+            the name given for our special "tar archive collection directories". 
 
     DESCRIPTION
+
         For offsite rsync backup.
         Non recursive rsync of files in "archive collection directories"  to $USER_AT_RSYNC_HOST:${host_role}/.
 
@@ -3774,6 +3789,7 @@ rsync-tar-collection-by-dirname-rule() {
         preserving full pathname below offsite dest dir: USER_AT_RSYNC_HOST:${host_role}/.
 
     RELATED
+
         _tardeepbytagfiles
 
 ____eohd
@@ -3793,7 +3809,9 @@ ____eohd
             find "$dir2search" -type d -name $DIRNAME_TO_FIND |
             while read -r pathname;do
                 # (set -x; echo hi; false) # Tested -fails script as we want.
-                ( set -x;rsync --relative -av --no-r -d -e ssh /./$pathname/ $USER_AT_RSYNC_HOST:${host_role}/ )
+                pathname="$( _realpath "$pathname" )"
+                    : pathname should start with /
+                ( set -x;rsync --relative -av --no-r -d -e ssh /.$pathname/ $USER_AT_RSYNC_HOST:${host_role}/ )
                 echo
             done
         done
