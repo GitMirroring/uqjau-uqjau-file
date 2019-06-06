@@ -56,22 +56,33 @@ set -ue
 # *****************************************************************
 # define env var dir-defs for our "uqjau tools"
 # *****************************************************************
-cd ${0%/*}/../../
-# $(dirname $0)
-  # cd 2 dirs up from ( ${0%/*} == $(dirname $0) )
-  # if  $0 has no "/"; 'source' below fails/we abort, that's OK (we do not support . in path)
+
+if [[ -n ${BASH_SOURCE[0]} ]];then
+    # We are being sourced.
+    cd ${BASH_SOURCE[0]%/*}/../../
+else
+    cd ${0%/*}/../../
+        # cd 2 dirs up from ( ${0%/*} == $(dirname $0)
+        # if $0 has no "/"; 'source' below fails/we abort, that's OK (we do not support . in path)
+fi
+
 _29r=$PWD
 cd "$OLDPWD"
 
-cd ${0%/*}
-   # dirname of $0
+if [[ -n ${BASH_SOURCE[0]} ]];then
+    cd ${BASH_SOURCE[0]%/*}
+else
+    cd ${0%/*}
+        # $(dirname $0)
+fi
+
 _29rev=${PWD##*/}
    # Basename of dir below 'commands', 'scommands' or 'lib'; it contains the soft link
    # to this script.
 cd "$OLDPWD"
 
 if ! test -f $_29r/package/$_29rev/main/etc/dirdefs; then
-  # create default dirdefs 
+  # create default dirdefs
   source $_29r/package/$_29rev/main/slib/seed_dirdefs.shinc
 else
   source $_29r/package/$_29rev/main/etc/dirdefs
@@ -92,6 +103,8 @@ esac
 # **************************************************
 #main
 {
+
+echo $0: DISABLED/NEEDS WORK; set -x;exit 1
 
 _email_on_unexpected_exit=${_email_on_unexpected_exit:-yes}
 _email_if_dying_on_trapped_sig=${_email_if_dying_on_trapped_sig:-no}

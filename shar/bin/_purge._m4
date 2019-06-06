@@ -67,6 +67,8 @@ esac
 #main
 {
 
+echo $0: DISABLED/NEEDS WORK; set -x;exit 1
+
 _email_on_unexpected_exit=${_email_on_unexpected_exit:-yes}
 _email_if_dying_on_trapped_sig=${_email_if_dying_on_trapped_sig:-no}
 # _email_if_errlog_exists=yes # for Example "errlog foo" => e-mail
