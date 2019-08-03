@@ -2,32 +2,22 @@
 set -ue
 ourname=${0##*/}
 
-help() {                                                                                       
-    sed -n " 2,\$ {s/\$ourname/${0##*/}/g; s/^    //; p;}" <<\____eohd                             
-                                                                        
+help() {
+    sed -n " 2,\$ {s/\$ourname/${0##*/}/g; s/^    //; p;}" <<\____eohd
+
     SYNOPSIS: A filter, expecting podcast URLs on STDIN. Sample a podcast.
     USAGE: $ourname [-c COUNT] [-t SAMPLE_TIME_SEC]
+
+    ENV
+        mpv_volume=130
+        Results in --volume=130 being passed to mpv.
 
 ____eohd
 }
 
-# --------------------------------------------------------------------
-# Options:
-# Examples:
-# Files:
-#   external tools invoked, config files
-# Environment:
-#   external env var dependencies
-# Description:
-# Logs:
-# Error codes:
-# Globals:
-# Inputs: 
-# Outputs: 
-# --------------------------------------------------------------------
 
 # ====================================================================
-# Copyright (c) 2015 Tom Rodman <Rodman.T.S@gmail.com>
+# Copyright (c) 2015,2019 Tom Rodman <Rodman.T.S@gmail.com>
 #
 # --------------------------------------------------------------------
 
@@ -88,7 +78,7 @@ do
          exit 3;
      ;;
      :) >&2 echo $ourname: missing argument for option \(-$OPTARG\)
-         # Unfortunately this only works if the switch is last arg 
+         # Unfortunately this only works if the switch is last arg
          # on command line.
          # echo;help
          exit 3;
@@ -160,7 +150,7 @@ jump_interval=$(
 )
 
 if [[ -z $jump_interval ]];then
-    echo 
+    echo
     cat $tmpf
     rm -f $tmpf
     exit 1
@@ -178,16 +168,16 @@ while (( $i < $samples ));do
     #offset=$(( ( ($RANDOM % 100)/100 * jump_interval ) + ( $i -1 )  * $jump_interval ))
     offset=$( perl -le '
          $rand = $ARGV[0];
-         print int ( 
-            .5 + 
-            (   ($rand % 101)/100 * '$jump_interval' 
+         print int (
+            .5 +
+            (   ($rand % 101)/100 * '$jump_interval'
                 + ( '$i' -1 )  * '$jump_interval' )
          ) ;' $RANDOM )
 
     # echo offset: $offset ;continue
 
     echo "##i: $i of $samples           \$offset: $offset"
-    (set -x;wget --start-pos=$offset -q -O - "$url"|command mpv --quiet - --end=$sample_sec ) || true
+    (set -x;wget --start-pos=$offset -q -O - "$url"|command mpv ${mpv_volume:+--volume=$mpv_volume}    --quiet - --end=$sample_sec ) || true
         # --quiet because some hosts can not handle the \r for dynamic stationary status line.
     date
     echo
