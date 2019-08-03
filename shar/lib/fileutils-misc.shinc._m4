@@ -467,6 +467,30 @@ _canpaths_are_equal() {
     : end '_canpaths_are_equal()'
 }
 
+_wg2term() {
+    _interact_or_script_funct
+
+    <<\____eohd
+    SYNOPSIS
+
+    DESCRIPTION
+
+    wget -o /tmp/wget-stderr$$  --no-check-certificate -O - https://geonames.usgs.gov/docs/stategaz/NationalFile.zip
+____eohd
+
+    (
+        set -eu
+        URL=$1
+
+        log=~/tmp/$FUNCNAME.$( date '+%Y%m%d' ).log
+
+        set -x
+        wget --append-output=$log --no-check-certificate -O - "$URL"
+    )
+
+    return
+    : end: '_wg2term()'
+}
 
 _ar_bashf() {
     _interact_or_script_funct
@@ -547,11 +571,11 @@ _vwg() {
         and open in vim /unless shell redirection detected/.
 
     OPTIONS
-        -r          
+        -r
             Omit pandoc filtering of wget output.
-        -l          
+        -l
             Use lynx -dump instead of pandoc.
-        -E          
+        -E
             Do not use editor to display results.
         -c
             Enclose results in {{{ }}}.
@@ -771,7 +795,7 @@ _html2markdown() {
     OPTIONS
         -V
                 Non verbose
- 
+
         -w
                 Use w3m instead of pandoc. Almost never used.
 
@@ -1062,7 +1086,7 @@ _show_file_as_text() {
     <<\____eohd
 
     OPTIONS
-        
+
         lsskip
         hostnameskip
         curlyskip
@@ -1952,7 +1976,7 @@ ____eohd
             return
         else
             echo "$FUNCNAME:ERROR: Was expecting: -R TICKS."  >&2
-            return 1 
+            return 1
         fi
     )
 
@@ -2164,11 +2188,11 @@ _find_ig() {
         some regexs in the bash array _ignore_find_regex_array
         defined by sourcing a config file or files (search on 'source').
         Pretty confusing hack / needs rethinking / redsign!
-    
-        To grok, search for 
+
+        To grok, search for
             @
-    
-        ex 
+
+        ex
             ourname ~/bin ~/_bin -mtime +100 -prune -o
                 # Non "junk" below ~/bin ~/_bin under 100 days old.
         ex
@@ -2236,7 +2260,7 @@ ____eohd
 
         else
             : OPT_v is set. '-v => list the ignores'
-            
+
             [[ -n ${_QUIET:-} ]] || set -x
 
             find "${@:-.}" \
@@ -2349,14 +2373,24 @@ _2ascii() {
     _toascii "$@"
 }
 
-_utf8()
-{
-  : --------------------------------------------------------------------
-  : Synopsis: filter: uses iconv to convert utf8 to ascii,
-  : discarding chars that can not be converted
-  : Deprecated because of bad name.
-  : --------------------------------------------------------------------
+_utf8(){
+
   _interact_or_script_funct
+
+    <<\____eohd
+    SYNOPSIS
+
+    DESCRIPTION
+
+        Synopsis: filter: uses iconv to convert utf8 to ascii,
+        discarding chars that can not be converted
+        Deprecated because of bad name.
+
+    RELATED
+        true ; u _2ascii    true ;u _toascii    true ;u _totxt          true ;u _2plain
+
+____eohd
+
   mkdir -p ~/tmp
   local tmpf=$(mktemp ~/tmp/$FUNCNAME.XXXXXXXXX)
   cat - > $tmpf
@@ -2378,14 +2412,43 @@ _utf8()
   rm -f $tmpf
 }
 
-_iconv()
-{
+_iconv(){
   : --------------------------------------------------------------------
   : Synopsis: [identical to _utf8]
   : Deprecated because of bad name.
   : --------------------------------------------------------------------
   _interact_or_script_funct
   _utf8 ;
+}
+
+_paragrep() {
+    _interact_or_script_funct
+
+<<\____eohd
+    SYNOPSIS
+
+    DESCRIPTION
+
+    USAGE: ourname REGEX PATHNAME..
+           ourname REGEX < PATHNAME
+
+____eohd
+
+    (
+        set -u
+        local regex=$1
+        shift
+
+        regex="$regex" \
+        perl -ne '
+            BEGIN{ $/="" }
+
+            my $regex = $ENV{regex};
+            print "$_" if (m{$regex});
+        ' "$@"
+    )
+    return
+    : end '_paragrep'
 }
 
 mg () {
@@ -2743,7 +2806,7 @@ _pr() {
         ourname [-o "<OPTION [OPTION ]...>"] PATHNAME...
 
     OPTIONS
-        
+
         lsskip
         hostnameskip
         curlyskip
@@ -2754,7 +2817,7 @@ _pr() {
 
     EXAMPLE
 
-        _pr -o "lsskip hostnameskip xtraceskip" $const 
+        _pr -o "lsskip hostnameskip xtraceskip" $const
 
 ____eohd
 
@@ -2950,14 +3013,16 @@ hostnameshort() {
     : personal provincial
     _interact_or_script_funct
 
-    : <<\____eohd
+    <<\____eohd
     DESCRIPTION
         "to vim" -- pass a pathname to vim for edit /this is default/ or read /pass in a literal r as 1st arg/
         overwrites file: $source_this to be sourced later by vim
 
     SYNOPSIS
-        ourname            # With no args a temp file is created
-        ourname < FILE     # A temp file is created, probably ~/tmp/2v.STDIN...
+        ourname
+            # Reads lines from STDIN.
+        ourname < FILE
+            # A temp file is created, probably ~/tmp/2v.STDIN...
         ourname [-i YOUR_DESCRIPTION] FILE_PATHNAME
 
     OPTIONS:
@@ -2999,7 +3064,7 @@ ____eohd
 
         [[ -z $badOpt ]] || { : help; return 1 ; }
 
-        type -t _getMyTmpDir > /dev/null || source ${_lib:-$_29lib}/corefunctions_interact_or_noninteract_shell.shinc 
+        type -t _getMyTmpDir > /dev/null || source ${_lib:-$_29lib}/corefunctions_interact_or_noninteract_shell.shinc
             : TODO/review corefunctions_interact_or_noninteract_shell.shinc purpose
 
         escape_pn_for_vim_cmd() {
@@ -3049,12 +3114,17 @@ ____eohd
             fi
         fi
 
-        if [[ -t 0 || ( $# == 1 && -f $1 ) ]] ; then
+        if [[ -t 0 && $# == 0 ]];then
+            : Terminal keyboard is being used for STDIN.        cm:vy8e
+            ( set -x; cat | ( set +x;$FUNCNAME ) )
+            return
+        elif [[ -t 0 || ( $# == 1 && -f $1 ) ]] ; then
             : Either not in a redirect or a pipe.
             : Or in a pipe, but user supplied a file as only non switch arg.
 
             file4editor=${1:-}
             if [[ $# == 0 ]];then
+                : TODO - I think this is obsoleted by code cm vy8e.
                 : STDIN from keyboard. Create a tmp file.
                 file4editor=$(ff ${OPT_i:+-i $OPT_i} -nE)
             elif [[ ! -e "$@" ]] ;then
@@ -3062,7 +3132,7 @@ ____eohd
             fi
 
             : Most common case.
-            
+
             echo $vim_cmd "$(escape_pn_for_vim_cmd "${file4editor}")" |(set -x;tee $source_this; : less_ "$file4editor")
 
         elif [[ ! -t 0 ]];then
@@ -3107,7 +3177,7 @@ _latestfile() {
 
     SYNOPSIS
         ourname [DIR [FIND_PREDICATE_ARGS]]
-        ourname 
+        ourname
             # DIR defaults to "."
 
     DESCRIPTION
@@ -3385,7 +3455,7 @@ _tar_xclu() {
     <<\____eohd
     DESCRIPTION
 
-    Tar wrapper which inserts a list of --exclude lines taken from 
+    Tar wrapper which inserts a list of --exclude lines taken from
         find ${_t:-${_29team:-OOPs}}/for -name tar--exclude-cat.config
     files.
 
@@ -3400,14 +3470,14 @@ ____eohd
 
         to_cat=$( find ${_t:-${_29team:-OOPs}}/for -name tar--exclude-cat.config )
 
-        [[ -n $to_cat ]] || { 
+        [[ -n $to_cat ]] || {
             echo "$FUNCNAME: Did not find tar--exclude-cat.config file(s)." >&2
             return 1
         }
 
         for cat_excludes_code in $to_cat; do $cat_excludes_code;done > $excludes_stanza
 
-        [[ -s $excludes_stanza ]] || { 
+        [[ -s $excludes_stanza ]] || {
             echo "$FUNCNAME: excludes_stanza [$excludes_stanza] is missing or empty." >&2
             return 1
         }
@@ -3590,7 +3660,7 @@ ____eohd
                 )
             else
                 (
-                    if _pdf_has_text "$f" ; then 
+                    if _pdf_has_text "$f" ; then
 
                         ls -log "$f"
 
@@ -3600,7 +3670,7 @@ ____eohd
                         pdftotext -layout "$f" -
                         echo ":  pdftotext: [$f]"
                     else
-                        _pdf_image2txt "$f" 
+                        _pdf_image2txt "$f"
                     fi
                 )
             fi
@@ -3648,7 +3718,7 @@ ____eohd
         set -eu
         while read -r pathname;do
             if [[ -d $pathname ]];then
-                : TODO add verbose warning option later 
+                : TODO add verbose warning option later
             elif [[ -e $pathname ]];then
                 echo "$pathname"
             else
@@ -3667,12 +3737,12 @@ _tardeepbytagfiles() {
     <<\____eohd
     SYNOPSIS
         ourname [-a BACKUP_DEST_DIR]  ROOT_DIR_FOR_FIND...
-        
+
     DESCRIPTION
 
         Creates tar archives, based on
         finding all dirs below ROOT_DIR_FOR_FIND with the empty DIR_TO_BACKUP_TAGFILE file.
-        One tar archive made per "tagged" directory; archive saved to BACKUP_DEST_DIR. 
+        One tar archive made per "tagged" directory; archive saved to BACKUP_DEST_DIR.
 
         'find' given -mount switch so it stays in current filesystem.
 
@@ -3763,7 +3833,7 @@ rsync-tar-collection-by-dirname-rule() {
 
         ourname DIR...
             Where DIR is recursively searched for DIRNAME_TO_FIND. DIRNAME_TO_FIND is
-            the name given for our special "tar archive collection directories". 
+            the name given for our special "tar archive collection directories".
 
     DESCRIPTION
 
@@ -3821,9 +3891,95 @@ ____eohd
     : end: 'rsync-tar-collection-by-dirname-rule()'
 }
 
+_rsyncbu-taggeddirs() {
+    _interact_or_script_funct
+
+    <<\____eohd
+    SYNOPSIS
+
+        ourname DIR...
+            Where DIR is recursively searched for DIRNAME_TO_FIND. DIRNAME_TO_FIND is
+            the name given for our special "tar archive collection directories".
+
+    DESCRIPTION
+
+        For offsite rsync backup.
+
+    RELATED
+
+        Started w/code from rsync-tar-collection-by-dirname-rule.
+
+____eohd
+
+    (
+        set -eu
+        : locate /._rsyncbu
+
+        [[ $# > 0 ]] || { echo $FUNCNAME:Error: need at least one dir. >&2; return 1; }
+
+        USER_AT_RSYNC_HOST=2400@usw-s002.rsync.net
+
+        source /etc/local/host_role.shinc
+
+        for dir2search in "$@";do
+            [[ -d $dir2search ]] || { echo "$FUNCNAME:ERROR: [$dir2search} is not a directory." >&2; return 1; }
+
+            set -o pipefail
+            find "$dir2search" -mount -type f -name ._rsyncbu |
+            while read -r pathname;do
+                # (set -x; echo hi; false) # Tested -fails script as we want.
+                pathname="$( _realpath "$pathname" )"
+                    : pathname should start with /
+                back_thisdir=${pathname%/._rsyncbu}
+                ( set -x;rsync --relative -av --delete "/.$back_thisdir/" "$USER_AT_RSYNC_HOST:${host_role}/" )
+                echo
+            done
+        done
+    )
+
+    return
+    : end: '_rsyncbu-taggeddirs()'
+}
+
+_send-wo-chging-file() { : personal function, _func_ok2unset_ :nmh:send ;
+
+    <<\____eohd
+    FIXME/RESOLVE: Might not be needed, '_send' is possibly good emough
+
+    SYNOPSIS
+
+    DESCRIPTION
+
+____eohd
+    (
+        set -eu
+
+        if [[ $1 =~ ^\+  && $# == 2 ]]; then
+            msg=$( mhpath "$@" )
+
+        elif [[  $# == 1 ]];then
+            msg=$1
+        else
+            echo $FUNCNAME:ERROR: oops >&2
+            return 1
+        fi
+
+        [[ -s $msg ]] || { echo $FUNCNAME:ERROR: Where is the message? &2; return 1; }
+
+        tmpmsg=$( mktemp ~/tmp/$FUNCNAME.msg.XXXX )
+        command cp -f $msg $tmpmsg
+
+        set -x
+        : Original msg will not be touched.
+        send -verbose $tmpmsg
+    )
+    return
+    : end: '_send-wo-chging-file()'
+}
+
 _rm() {
     _interact_or_script_funct
-    : to tar backup, and then delete a file or files 
+    : to tar backup, and then delete a file or files
 
     (
         set -eu
@@ -3877,20 +4033,20 @@ ____eohd
 
     perl  -e '
         my $file_to_stg = do { local $/; <STDIN> };  # :perl:slurp:idiom
-    
+
         $file_to_stg =~  s{
-    
+
             (^\w+:\n)+
-    
+
             (\w+:.*?\n)
-    
+
         }{$2}msgx;
 
         # corner case: last field in record is empty.
         $file_to_stg =~  s{
-    
+
             (^\w+:\n\n)+
-    
+
         }{\n}msgx;
 
 
@@ -3902,9 +4058,9 @@ ____eohd
             \Z
 
             }{}msgx;
-    
+
         print $file_to_stg;
-    
+
     '
 
     return
@@ -3965,7 +4121,7 @@ ____eohd
             echo
             ls -log $file_out
             echo
-            
+
         done
     )
 
@@ -3986,16 +4142,16 @@ _find-sha1_rsync.net_filt() {
     DESCRIPTION
 
         A filter. See below for expected STDIN.
-        STDOUT is a sorted list of 1 line records, for example: 
+        STDOUT is a sorted list of 1 line records, for example:
 
             wigp-cts_20180407/Editing/sections-from-live/01 Dave-1.1.webm da62ed4730a24d2f6d48ac8cd3686955e262dd57
             wigp-cts_20180407/Editing/sections-from-live/02 Josh-1.1-missing da39a3ee5e6b4b0d3255bfef95601890afd80709
-        
+
         Suggested naming, so can find the files weeks later:
 
             ourname < TXTDATA > foo.pncsums4budiff
 
-    STDIN 
+    STDIN
 
         Custom rsync.net format with two lines per pathname -- checksum record.
         Made for a special remote ssh/find/checksum  command on rsync.net;
@@ -4065,9 +4221,9 @@ ________endhdoc
         set -eu
         set -o pipefail
         perl -ne '
-        
+
             # print "kajlka $_";
-        
+
             if (m{^SHA1 \(.* = ([a-z0-9]+$)}) {
                 # As in "SHA1 (README.md) = c37b7327b8f75c296a91b60f2b7e509b974a84b9".
                 $sum =  $1;
@@ -4079,7 +4235,7 @@ ________endhdoc
                 chomp $pathname;
                 $sum = undef;
             }
-        
+
         ' | LANG=en_US.utf8 LC_COLLATE=C    sort
     )
     return
@@ -4110,7 +4266,7 @@ _findfile_checksum() {
 
     RELATED
        _find-sha1_rsync.net_filt()
- 
+
 ____eohd
 
     (
@@ -4124,7 +4280,7 @@ ____eohd
     return
     : end: '_findfile_checksum()'
 }
-_filescksum() { 
+_filescksum() {
     _interact_or_script_funct
     _findfile_checksum "$@"
 }
@@ -4164,7 +4320,7 @@ ____eohd
         ) |
         nice -n 19 sort -z -k 1 -rn |
         nice -n 19 sed -z 's/^[^ ]* //' |
-        nice -n 19 xargs -0 _shof 
+        nice -n 19 xargs -0 _shof
         # echo $FUNCNAME: ${PIPESTATUS[*]} > &2
     )
 
@@ -4260,6 +4416,10 @@ if [[                                                       \
       || $ourname == _findfile_checksum                     \
       || $ourname == _filescksum                            \
       || $ourname == _emailsample                           \
+      || $ourname == _paragrep                              \
+      || $ourname == _wg2term                               \
+      || $ourname == _rsyncbu-taggeddirs                    \
+      || $ourname == _send-wo-chging-file                   \
       || $ourname == _rmc                                   \
                                                             \
     ]] ;then
