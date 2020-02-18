@@ -7,8 +7,8 @@
 # --------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------
-# $Source: /usr/local/7Rq/package/cur/file-2011.05.22/shar/lib/RCS/fileutils-misc.shinc._m4,v $
-# $Date: 2012/07/22 11:45:37 $ GMT   $Revision: 1.15 $
+# $Source: /usr/local/share/3reu/7Rq/package/cur/file-prod/shar/lib/RCS/fileutils-misc.shinc._m4,v $
+# $Date: 2020/01/20 05:40:13 $ GMT   $Revision: 1.313 $
 # ----------------------------------------------------------------------------
 
 # ====================================================================
@@ -223,20 +223,25 @@ _diskfull() {
         sed 's/^            //' <<\____________EOHD
             USAGE: ourname [DIRECTORY]
 
-            SYNOPSIS: Size-sorted output of: cd DIRECTORY ... du -xSma. "./" is
-            default DIRECTORY.
+            SYNOPSIS
+                Size-sorted output of: cd DIRECTORY ... du -xSma. "./" is
+                default DIRECTORY.
 
-            DESCRIPTION: Reports on *all* files.
-            Use this to identify large FILES to consider deleting
-            when a filesystem at or in danger of being full.
+            DESCRIPTION
+                Reports on *all* files.  Use this to identify large FILES to
+                consider deleting when a filesystem at or in danger of being full.
 
-            Safe to run on /, because of -x switch to du, stays in / fs -- this has been tested.
+                Safe to run on /, because of -x switch to du, stays in / fs -- this has been tested.
 
-            Uses du '-S' option.
-            -S == Do not include size of subdirectories.
-            Advantages of -S:
-                * Dirs w/small files only at their top level get low sort rank, top level as in "GNU find's depth 1".
-                * Fewer size sum calculations.
+                Uses du '-S' option.
+                -S == Do not include size of subdirectories.
+                Advantages of -S:
+                    * Dirs w/small files only at their top level get low sort rank, top level as in "GNU find's depth 1".
+                    * Fewer size sum calculations.
+            FILES
+
+                Log or report location -- search for log=.
+
 ____________EOHD
         return
     fi
@@ -260,15 +265,16 @@ ____________EOHD
         tmpdir=${TMPDIR:-~/tmp}
         [[ -d $tmpdir ]] || tmpdir=/tmp
 
-        out="$( mktemp $tmpdir/$FUNCNAME.$fs_bn.$(hostnameshort).XXXXX)"
+        log="$( mktemp "$tmpdir/$FUNCNAME.$fs_bn.$(hostnameshort).XXXXX" )"
             du_stderr=$(mktemp $tmpdir/$FUNCNAME.du_stderr.XXXXX)
+
         sort_stderr=$(mktemp $tmpdir/$FUNCNAME.sort_stderr.XXXXX)
 
         cd "$fs"
-        echo $FUNCNAME: Writing report to: $out
+        echo "$FUNCNAME: Writing report to: [$log]"
         (
         set -x
-        : "CWD: $PWD writing to [$out]".
+        : "CWD: $PWD writing to [$log]".
         # Long stable args: 'du -xSma'.
         nice -n 19 \
             du --one-file-system -Sma 2>$du_stderr|nice -n 19 sort -T $tmpdir -k1,1rn 2>$sort_stderr
@@ -285,7 +291,7 @@ ____________du_help
         cat $du_stderr
         cat $sort_stderr
         rm -f $du_stderr $sort_stderr
-        ) > $out 2>&1
+        ) > "$log" 2>&1
     )
     return $?
 
@@ -334,16 +340,16 @@ ________eohd
         sort_stderr=$(mktemp $tmpdir/$FUNCNAME.sort_stderr.XXXXX)
 
         cd "$fs"
-        out="$(mktemp ~/tmp/$FUNCNAME.$fs_bn.$(hostnameshort).XXXXX)"
+        log="$(mktemp ~/tmp/"$FUNCNAME.$fs_bn.$(hostnameshort).XXXXX" )"
         exec 4>&1
             (
                 set -eu
-                echo $FUNCNAME: writing to $out >&4
+                echo "$FUNCNAME: writing to [$log]" >&4
                 set -x
                 : CWD: $PWD
 
                 # du has new -d switch, so uncomment and patch in next line in ~2016
-                    # du -mx -d 2|sort -T $tmpdir -k1,1rn  > $out
+                    # du -mx -d 2|sort -T $tmpdir -k1,1rn  > $log
 
                 # du was not behaving on fedora 19 w/o the -n switch being added to xargs
 
@@ -368,7 +374,7 @@ ________________du_help
                 cat $find_stderr
                 cat $du_stderr
                 cat $sort_stderr
-            ) >$out 2>&1
+            ) > "$log" 2>&1
 
             rm -f $find_stderr $du_stderr $sort_stderr
         # TBD: validate below close:
@@ -584,7 +590,7 @@ _vwg() {
             Terse / quiet. "set -x" not used.
 
     RATING
-    tone: tool used: often stable: y notable: y
+        tone: tool used: often stable: y notable: y
 ____eohd
 
     (
@@ -608,6 +614,9 @@ ____eohd
              badOpt=1
         done
         shift $(( $OPTIND -1 ))
+
+        local wgetfail=$( mktemp ~/tmp/$FUNCNAME.wgetfail.XXX )
+        : wgetfail for 404 errs
 
         # If badOpt:  If in function return 1, else exit 1:
         [[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
@@ -636,6 +645,7 @@ ____eohd
             # STDOUT is a tty.
 
             # CAREFUL! CALLING ourself here.
+            set -o pipefail
             $FUNCNAME -o -E "${orig_args[@]}"  2>&1 |vim -
                 : The -o tells wget to use -o LOGFILEHERE.  Needed here else
                 : wget creates annoying logfiles in $PWD.  LOGFILEHERE is set with mktemp to a log below ~/tmp.
@@ -643,63 +653,84 @@ ____eohd
         fi
 
         (
-          if [[ $# == 0 ]];then
-             read -r -p ' url> '
-             set -- "$REPLY"
-          fi
+            if [[ $# == 0 ]];then
+               read -r -p ' url> '
+               set -- "$REPLY"
+            fi
 
-          local WGETOUTF=$(mktemp /tmp/$FUNCNAME.1.XXXXX)
+            local WGETOUTF=$(mktemp /tmp/$FUNCNAME.1.XXXXX)
 
-          local url
-          for url in "$@";do
+            local url
+            for url in "$@";do  # {{{
 
-            [[ -z $OPT_c ]] || echo "$url {{{"
+                [[ -z $OPT_c ]] || echo "$url {{{"
 
-            set -- "$url"
-            ## wget and pandoc invoked here:
-            (
-              set -e
-              [[ -n $OPT_V ]] || set -x
+                set -- "$url"
+                ## wget and pandoc invoked here:
+                (
+                    set -e
+                    [[ -n $OPT_V ]] || set -x
 
-              if [[ -n $OPT_o ]];then
-                wget_log=$(mktemp ~/tmp/$FUNCNAME.wget_log.XXX)
-              fi
+                    if [[ -n $OPT_o ]];then
+                        wget_log=$(mktemp ~/tmp/$FUNCNAME.wget_log.XXX)
+                    fi
 
-              wget ${OPT_o:+-o $wget_log} --no-check-certificate -O - "$url" > $WGETOUTF
-              [[ -z $OPT_r ]] || { cat $WGETOUTF; return 0; }
+                    set +e
+                    wget ${OPT_o:+-o $wget_log} --no-check-certificate -O - "$url" > $WGETOUTF 
+                    retval=$?
+                    set -e
 
-              local file_type=$(file - < $WGETOUTF)
-                # eg:
-                #   $ file - < Evil
-                #   /dev/stdin: gzip compressed data, from Unix
+                    if ! [[ $retval == 0 ]];then
+                        echo $retval >> $wgetfail
 
-              # example of compressed webpage: http://www.emacswiki.org/emacs/Evil
+                        {
+                            echo $FUNCNAME:ERROR: See wget STDERR above. wget retval: $retval.
+                            echo
+                        } >&2
+                        continue
+                    fi
+                      
+                    [[ -z $OPT_r ]] || { cat $WGETOUTF; continue; }
 
-              if [[ $file_type =~ /dev/stdin:\ gzip\ compressed\ data ]];then
-                local WGETOUTF2=$(mktemp /tmp/$FUNCNAME.2.XXXXX)
-                zcat $WGETOUTF > $WGETOUTF2
-                WGETOUTF_FINAL=$WGETOUTF2
-              else
-                WGETOUTF_FINAL=$WGETOUTF
-              fi
+                    local file_type=$(file - < $WGETOUTF)
+                      # eg:
+                      #   $ file - < Evil
+                      #   /dev/stdin: gzip compressed data, from Unix
 
-              : @@@ Final Output
+                    # example of compressed webpage: http://www.emacswiki.org/emacs/Evil
 
-              if [[ -z $OPT_l ]];then
-                # _html2markdown ${OPT_f:+-f}     < $WGETOUTF_FINAL
-                _html2markdown                    < $WGETOUTF_FINAL
-              else
-                command lynx -dump -force_html -stdin < $WGETOUTF_FINAL
-              fi
+                    if [[ $file_type =~ /dev/stdin:\ gzip\ compressed\ data ]];then
+                      local WGETOUTF2=$(mktemp /tmp/$FUNCNAME.2.XXXXX)
+                      zcat $WGETOUTF > $WGETOUTF2
+                      WGETOUTF_FINAL=$WGETOUTF2
+                    else
+                      WGETOUTF_FINAL=$WGETOUTF
+                    fi
 
-              rm -f $WGETOUTF ${WGETOUTF2:-}
+                    : @@@ Final Output
 
-              [[ -z $OPT_c ]] || echo "end: $url }}}"
-             ) 2>&1
+                    if [[ -z $OPT_l ]];then
+                      # _html2markdown ${OPT_f:+-f}     < $WGETOUTF_FINAL
+                      _html2markdown                    < $WGETOUTF_FINAL
+                    else
+                      command lynx -dump -force_html -stdin < $WGETOUTF_FINAL
+                    fi
 
-           done
-      )
+                    rm -f $WGETOUTF ${WGETOUTF2:-}
+
+                    [[ -z $OPT_c ]] || echo "end: $url }}}"
+                ) 2>&1
+
+            done # }}}
+
+            if ! [[ -s $wgetfail ]];then
+                return 0
+            else
+                return 1
+            fi
+        )
     )
+    return
     : :end '_vwg()'
 }
 
@@ -3070,11 +3101,11 @@ ____eohd
         escape_pn_for_vim_cmd() {
             local pn=$1
             pn="$(_pn "$pn")"
-            pn=${pn//%/\\%}
+            pn=${pn//%/\\\\%}
                 : escape % chars
             pn=${pn// /\\ }
                 : escape spaces
-            pn=${pn//#/\\#}
+            pn=${pn//#/\\\\#}
                 : escape poundsigns
 
             echo $pn
@@ -3085,7 +3116,7 @@ ____eohd
             : Maintenance: code repeats later.
             local parPath
             parPath=$(_getMyTmpDir)
-            ls -log $( set -x;find $parPath -maxdepth 1 -name "$FUNCNAME.STDIN*" -mtime -2 )
+            command ls -lrtog $( set -x;find $parPath -maxdepth 1 -name "$FUNCNAME.STDIN*" -mtime -2 )
             return
         fi
 
@@ -3107,7 +3138,7 @@ ____eohd
 
         if [[ -n $OPT_c ]];then
             if [[ -e ${1:-} ]];then
-                set -- "$(ff -V "$1")"
+                set -- "$(scratchFile_ -V "$1")"
             else
                 echo "$FUNCNAME: ERROR: [${1:-}] does not exist." >&2
                 return 1
@@ -3126,14 +3157,19 @@ ____eohd
             if [[ $# == 0 ]];then
                 : TODO - I think this is obsoleted by code cm vy8e.
                 : STDIN from keyboard. Create a tmp file.
-                file4editor=$(ff ${OPT_i:+-i $OPT_i} -nE)
+                file4editor=$(scratchFile_ ${OPT_i:+-i $OPT_i} -nE)
             elif [[ ! -e "$@" ]] ;then
                 (set -x; touch "$@";chmod a+x "$@";)
             fi
 
             : Most common case.
 
-            echo $vim_cmd "$(escape_pn_for_vim_cmd "${file4editor}")" |(set -x;tee $source_this; : less_ "$file4editor")
+            echo $vim_cmd "$(escape_pn_for_vim_cmd "${file4editor}")" |( 
+                set -x
+                tee $source_this
+                wc --lines --words --bytes --max-line-length < "$file4editor" >&2
+                : less_ "$file4editor"
+            )
 
         elif [[ ! -t 0 ]];then
             : In a redirect or pipe. STDIN should have the file contents
@@ -4328,6 +4364,366 @@ ____eohd
     : end: '_emailsample()'
 }
 
+_Mt() {
+    : personal function, _func_ok2unset_
+
+    <<\____eohd
+    SYNOPSIS
+
+    DESCRIPTION
+
+____eohd
+    (
+
+        set -ue
+        eval "$( _29r_dirdefs )"
+
+        source $_29lib/bash_common.shinc
+          # for summary of what is provided run this:
+          #   awk '/Overview-start/,/Overview-end/' $_lib/bash_common.shinc|less
+        
+        # **************************************************
+        # Main procedure.
+        # **************************************************
+        #main
+        
+        _email_on_unexpected_exit=${_email_on_unexpected_exit:-yes}
+        _email_if_dying_on_trapped_sig=${_email_if_dying_on_trapped_sig:-no}
+        # _email_if_errlog_exists=yes # for Example "errlog foo" => e-mail
+        
+        # =========================================================
+        # log creation and purging
+        # =========================================================
+        log=$(mk_log_expire_named -e 200)
+          # logname contains a time to live string; -e 30 => expire after 30 days
+        
+        # --------------------------------------------------------------------{
+        # ( optional block for configuring script w/rcsfile
+        #
+        #   read rcfile ( for env var defs );
+        #   local rcfile for local setting, else look for site setting
+        #
+        #   what dirs $_29eloc and $_29team are for:
+        #     awk '/## shared script rc files/, /^#-/' $_m/etc/dirdefs
+        #
+        # --------------------------------------------------------------------
+        
+        for dir in $_29eloc $_29team
+        do
+            rcfile=$dir/${ourname}rc
+                # env vars impacted by rcfile:
+                #   _use_ssh (if defined is path to ssh, typically /usr/bin/ssh )
+        
+            if test -s "$rcfile"
+            then
+                source "$rcfile"
+                    # May set 'tar_filesystem_cfgfile_args'.
+                break #prefer local file
+            fi
+        done
+        unset rcfile dir
+        # }
+        
+        # **************************************************
+        # script start:
+        # **************************************************
+        
+        test -s /etc/local/tape_device && source /etc/local/tape_device
+        tape_dev=${TAPE_DEVICE:-/dev/nst0}
+        tape_host=${TAPE_HOST:-}
+        
+        
+        source $_29lib/gnutar_ok.shinc
+        
+        source $_29lib/_grep_integer_field.shinc
+        
+        source $_29lib/_tape_utils.shinc
+        
+        _mt_NOSLEEP=: _use_ssh=/usr/bin/ssh     _mt "$@"
+        exit $?
+    )
+
+    return
+    : end: '_Mt()'
+}
+
+_dd-totape() {
+    _interact_or_script_funct
+
+    <<\____eohd
+    OBSOLETED/replaced by _tapeblk
+    SYNOPSIS
+
+        ourname [FINAL_dd_ARG]...
+
+    DESCRIPTION
+
+        A **filter**; does not write to tape by default! STDIN typically tar
+        output. One record of nulls appended to end of STDIN. Final command in
+        pipeline is dd with an obs having a large default value -- see code.
+
+        Use this on host with local tape drive.
+
+    ENV
+
+        obs
+            Set to override default -- see code for default in this function.
+
+    EXAMPLE
+
+        seq 10 | gzip   |ssh REMHOST '_dd-totape        of=/dev/nst0'
+
+        tar zcf - /home |ssh REMHOST '_dd-totape        of=/dev/nst0'
+
+        tar zcf - /home |ssh REMHOST '_dd-totape         > /dev/nst0'
+
+        true tested; ( seq 100 > /tmp/eggs; mt -f /dev/st0 rewind && tar zcf - /tmp/eggs|_dd-totape of=/dev/st0;date;dd if=/dev/st0 ibs=256k | tar ztvf - ) ###
+        
+    NOTES
+
+        $ dd ibs=256k  if=/dev/zero count=1 |wc -c
+        1+0 records in
+        512+0 records out
+        262144 bytes (262 kB, 256 KiB) copied, 0.00087626 s, 299 MB/s
+        262144
+
+        $ dd bs=256k  if=/dev/zero count=1 |wc -c
+        262144
+        1+0 records in
+        1+0 records out
+        262144 bytes (262 kB, 256 KiB) copied, 0.000271295 s, 966 MB/s
+
+____eohd
+
+    (
+        set -x
+        bs=${bs:-256k}; : Default block size.
+
+        set -o pipefail
+        ( 
+            set -x
+            : Read STDIN via cat.
+            cat - 
+            :
+
+            : Pad end with 1 block of nulls.
+            dd \
+                ibs=$bs \
+                if=/dev/zero count=1
+            : STDIN eof
+        ) |
+        dd obs=$bs "$@"
+        final_dd_retval=$?
+        :
+        :
+
+        : mt -f /dev/nst0 stat
+
+        return $final_dd_retval
+    )
+
+    return
+    : end: '_dd-totape()'
+}
+
+_tapeblk() {
+    _interact_or_script_funct
+
+    <<\____eohd
+    SYNOPSIS
+
+        ourname [FINAL_dd_ARG]...
+
+    DESCRIPTION
+
+        A **filter**; does not write to tape by default! STDIN typically tar
+        output. One record of nulls appended to end of STDIN. Final command in
+        pipeline is dd with an obs having a large default value -- see code.
+
+        Use this on host with local tape drive.
+
+    ENV
+
+        obs
+            Set to override default -- see code for default in this function.
+
+    EXAMPLE
+
+        : "Gzipped data with remainder bytes, i.e. size is NOT an integer multiple of 512."
+        $ gzipbytes=$( seq 1001|gzip|wc -c ); echo "gzipbytes: $gzipbytes | gzipbytes % 512: $(( $gzipbytes % 512 ))" ; seq 1001|gzip |ourname > /tmp/foo.gz ; ls -l /tmp/foo.gz ; gzip -d < /tmp/foo.gz |tail
+
+        $ seq 1001|gzip > /tmp/zam.gz; ee $(( $(wc -c < /tmp/zam.gz) % 512 )); ourname < /tmp/zam.gz > /tmp/zam.tapefile;ls -l /tmp/zam.tapefile;gzip -d < /tmp/zam.tapefile|tail
+
+        $ true tar gz pipeline w/% 512 remainder ; ( set -u; seq 1001|gzip > /tmp/zap; echo remainder bytes: $(( $(tar zcf - /tmp/zap| wc -c < /tmp/zap) % 512 )); tapefile=/tmp/out.tar.gz.tapefile; tar zcf - /tmp/zap |ourname > $tapefile;ls -l $tapefile; tar ztvf $tapefile ) ###
+
+        tar zcf - /home |ssh REMHOST 'ourname         > /dev/nst0'
+
+        seq 10 | gzip   |ssh REMHOST 'ourname        of=/dev/nst0'
+
+        tar zcf - /home |ssh REMHOST 'ourname        of=/dev/nst0'
+
+        true tested; ( seq 100 > /tmp/eggs; mt -f /dev/st0 rewind && tar zcf - /tmp/eggs|ourname of=/dev/st0;date;dd if=/dev/st0 ibs=256k | tar ztvf - ) ###
+
+    TESTS
+        $ true ;(set -eux ;ssh $n7 mt -f /dev/st0 rewind; time tar zcf - $const  | ddof=/dev/st0  _tapewriterem; :; :; _tapereadrem| gzip -d| tar tvf -  ) ###
+
+    NOTES {{{
+
+        $ dd ibs=256k  if=/dev/zero count=1 |wc -c
+        1+0 records in
+        512+0 records out
+        262144 bytes (262 kB, 256 KiB) copied, 0.00087626 s, 299 MB/s
+        262144
+
+        $ dd bs=256k  if=/dev/zero count=1 |wc -c
+        262144
+        1+0 records in
+        1+0 records out
+        262144 bytes (262 kB, 256 KiB) copied, 0.000271295 s, 966 MB/s
+
+        # Consider
+            dd iflag=fullblock conv=sync
+
+        Related dd help
+
+            ‘fullblock'
+        
+            :   []
+        
+                Accumulate full blocks from input. The `read` system call may return
+                early if a full block is not available. When that happens, continue
+                calling `read` to fill the remainder of the block. This flag can be
+                used only with `iflag`. This flag is useful with pipes for example as
+                they may return short reads. In that case, this flag is needed to
+                ensure that a ‘count=' argument is interpreted as a block count rather
+                than a count of read operations.
+
+            ‘count=n'
+
+            :   []
+
+                Copy n ‘ibs'-byte blocks from the input file, instead of everything until
+                the end of the file. if ‘iflag=count\_bytes' is specified, n is interpreted
+                as a byte count rather than a block count. Note if the input may return
+                short reads as could be the case when reading from a pipe for example,
+                ‘iflag=fullblock' will ensure that ‘count=' corresponds to complete input
+                blocks rather than the traditional POSIX specified behavior of counting
+                input read operations.
+
+            ‘sync'
+    
+            :   []
+    
+                Pad every input block to size of ‘ibs' with trailing zero bytes. When
+                used with ‘block' or ‘unblock', pad with spaces instead of zero bytes.
+        }}}
+
+    Stable old: {{{
+    (
+        set -x
+        bs=${bs:-256k}; : Default block size.
+
+        set -o pipefail
+        (
+            set -x
+            : Read STDIN
+            dd \
+                ibs=512 obs=512 \
+                iflag=fullblock conv=sync
+            : Done reading STDIN.
+            :
+
+            : Pad end with 1 block of nulls.
+            dd \
+                iflag=fullblock \
+                ibs=$bs \
+                if=/dev/zero count=1
+            : STDIN eof
+        ) |
+        dd \
+            iflag=fullblock conv=sync \
+            obs=$bs \
+            "$@"
+        final_dd_retval=$?
+        :
+        :
+
+        # mt -f /dev/nst0 stat
+
+        return $final_dd_retval
+    )
+    end: stable old }}}
+
+____eohd
+
+    (
+        set -xu
+        set -o pipefail
+
+        bs=${bs:-256k}
+
+        : "$FUNCNAME: endpoint/final dd w/[ibs=$bs obs=$bs iflag=fullblock conv=sync ""$@""] starting."     # Careful w/quoting.
+        dd \
+            ibs=$bs obs=$bs \
+            iflag=fullblock conv=sync  \
+            "$@"
+        final_dd_retval=$?
+        sleep 1
+
+        :
+        : "$FUNCNAME: endpoint/final dd w/[ibs=$bs obs=$bs iflag=fullblock conv=sync ""$@""] DONE."         # Careful w/quoting.
+
+        exit $final_dd_retval
+    )
+
+    return
+    : end: '_tapeblk()'
+}
+
+_tapeinv() {
+    : personal function, _func_ok2unset_
+
+    <<\____eohd
+    SYNOPSIS
+
+    DESCRIPTION
+
+        Simple no frills way to count tape files, and check block size.
+
+____eohd
+    (
+        set -eu
+        
+        tapedev=/dev/nst0
+        
+        (set -x;mt -f $tapedev rewind)
+        echo
+        
+        mt -f $tapedev stat
+        echo
+        
+        (set -x;dd bs=300k if=$tapedev count=1 >/dev/null)
+        echo
+        
+        while bash -xc "time mt -f $tapedev fsf 1" ;do
+        
+            mt -f $tapedev stat
+            (set -x;dd bs=300k if=$tapedev count=1 >/dev/null)
+            echo
+        
+        done
+        echo
+        
+        mt -f $tapedev stat
+        echo
+        
+        (set -x;mt -f $tapedev rewind)
+    )
+    return
+    : end: '_tapeinv()'
+}
+
+
 ## entry point
 
 return 0 2>/dev/null || true
@@ -4420,6 +4816,9 @@ if [[                                                       \
       || $ourname == _wg2term                               \
       || $ourname == _rsyncbu-taggeddirs                    \
       || $ourname == _send-wo-chging-file                   \
+      || $ourname == _dd-totape                             \
+      || $ourname == _tapeblk                               \
+      || $ourname == _tapeinv                               \
       || $ourname == _rmc                                   \
                                                             \
     ]] ;then
