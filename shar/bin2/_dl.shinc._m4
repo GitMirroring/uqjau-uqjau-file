@@ -32,14 +32,18 @@ _dl() {
 
     <<\____eohd
     
-    DESCRIPTION wget (download) usually one file to new dir (default
-    is temp dir).  Echo download pathname to STDOUT. 
-    Default is SLOW transfer.
+    DESCRIPTION 
+
+        wget (download) usually one file to new dir (default
+        is temp dir).  Echo download pathname to STDOUT. 
+        Default is SLOW transfer.
     
     SYNOPSIS 
+
         $ourname [-N] [-v] [-d DOWNLOADDIR] [-r SLOWRATE] WGETARGS...
     
     OPTIONS
+
         -v            
             verbose
 
@@ -48,13 +52,19 @@ _dl() {
 
         -d DOWNLOADDIR
 
+            FIXME:  This option is broken, in that the downloaded file name
+            can not be reliably identified with the current code.
+
         -r SLOWRATE
+
             Defaults to 20k.
     
         -E
             Suppress pathname echo at end.
+
     FILES
-        log in /tmp/$ourname
+
+        Combined single log in file /tmp/$ourname
 
     Rating: tone: handy tool used: often stable: N 
 
@@ -99,15 +109,19 @@ ____eohd
         shift $(( $OPTIND -1 ))
         unset opt_true opt_char
 
+        mkdir -p /tmp/$ourname
+
         if [[ -n ${OPT_d:-} ]]; then 
             downloaddir="$(_pn "$OPT_d")"
+            echo  FIXME:  This option is broken, in that the downloaded file name can not be reliably identified with the current code. >&2
+            read -p @
         else
-            downloaddir=$(mktemp -d /tmp/$ourname.XXXXX) 
+            downloaddir=$(mktemp -d /tmp/$ourname/XXXXX) 
         fi
 
         [[ -n $OPT_N ]] || say_want_slow_xfr="--limit-rate=${OPT_r:-20k}"
 
-        log=/tmp/$ourname
+        log=/tmp/$ourname.log
 
         cd $downloaddir
 
@@ -143,10 +157,17 @@ ____eohd
         if (( $# == 1 )) && [[ -z $OPT_E ]];then
 
             file=$(find . -maxdepth 1 -mindepth 1 -type f)
-            [[ -f $file ]] || { echo $ourname:INTERNAL ERROR: ; set -x; : $PWD; ls -la; return 1; } >&2
+            [[ -f $file ]] || { echo $ourname:INTERNAL ERROR: ; set -x; : $PWD; : $poss_err;:;ls -lrtc|tail; return 1; } >&2
 
-            echo "$PWD/${file##*/}"
-                # IMPORTANT STDOUT.
+            out="$PWD/${file##*/}"
+
+            ls -log  "$out" >&2
+
+            echo >&2
+            echo @@@ >&2
+            echo "$out"
+                : IMPORTANT STDOUT.
+            echo >&2
         fi
 
         ###

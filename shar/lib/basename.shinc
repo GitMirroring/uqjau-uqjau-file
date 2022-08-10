@@ -63,7 +63,7 @@ _dirname()
     echo /
     return 0
   else
-    echo ${tmp:-./}
+    echo "${tmp:-./}"
     return 0
   fi
 }

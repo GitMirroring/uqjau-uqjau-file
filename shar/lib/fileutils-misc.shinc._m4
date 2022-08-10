@@ -12,7 +12,7 @@
 # ----------------------------------------------------------------------------
 
 # ====================================================================
-# Copyright (c) 2010-2016 Tom Rodman <Rodman.T.S@gmail.com>
+# Copyright (c) 2010-2020 Tom Rodman <Rodman.T.S@gmail.com>
 # --------------------------------------------------------------------
 
 # == Software License ==
@@ -48,7 +48,7 @@ sf() {
         ourname OPTIONS < PATHNAMES-IN-FILE
 
     DESCRIPTION
-        Sort filesystem pathnames by mtime or size.  Two modes:
+        Sort filesystem pathnames by mtime, atime or ctime or size.  Two modes:
         one using find, the other as pathname filter.
 
         find files in dirs given, sort by time, default to CWD /team function/
@@ -56,8 +56,18 @@ sf() {
         timestamp options /default is mtime/ : -a == atime, -c == ctime
 
     OPTIONS
-        -s == sort by size  / default is by timestamp /
-        -R == reverse sort order from the $FUNCNAME default
+        -s
+            sort by size  / default is by timestamp /
+        -R
+            reverse sort order from the $FUNCNAME default
+        -V
+            Non verbose.
+        -r
+            Reverse sort.
+        -c
+            ctime
+        -a
+            atime
 
     RELATED
         _find_sortedbytime()
@@ -221,13 +231,16 @@ _diskfull() {
     if [[ ${1:-} == --help ]];then
 
         sed 's/^            //' <<\____________EOHD
+
             USAGE: ourname [DIRECTORY]
 
             SYNOPSIS
+
                 Size-sorted output of: cd DIRECTORY ... du -xSma. "./" is
                 default DIRECTORY.
 
             DESCRIPTION
+
                 Reports on *all* files.  Use this to identify large FILES to
                 consider deleting when a filesystem at or in danger of being full.
 
@@ -238,6 +251,7 @@ _diskfull() {
                 Advantages of -S:
                     * Dirs w/small files only at their top level get low sort rank, top level as in "GNU find's depth 1".
                     * Fewer size sum calculations.
+
             FILES
 
                 Log or report location -- search for log=.
@@ -265,10 +279,12 @@ ____________EOHD
         tmpdir=${TMPDIR:-~/tmp}
         [[ -d $tmpdir ]] || tmpdir=/tmp
 
-        log="$( mktemp "$tmpdir/$FUNCNAME.$fs_bn.$(hostnameshort).XXXXX" )"
+        log="$( mktemp "$tmpdir/$FUNCNAME.$fs_bn.$(hostnameshort).$( date '+%b%d%a%H:%M' ).XXXXX" )"
             du_stderr=$(mktemp $tmpdir/$FUNCNAME.du_stderr.XXXXX)
 
         sort_stderr=$(mktemp $tmpdir/$FUNCNAME.sort_stderr.XXXXX)
+
+        chmod a+r $log $du_stderr $sort_stderr
 
         cd "$fs"
         echo "$FUNCNAME: Writing report to: [$log]"
@@ -281,9 +297,15 @@ ____________EOHD
 
             : <<\____________du_help
 
-                -S, --separate-dirs   do not include size of subdirectories
-                -m                    like --block-size=1M
-                -a, --all             write counts for all files, not just directories
+                -S, --separate-dirs   
+                    do not include size of subdirectories
+
+                -m  BLOCKSIZE
+                    like --block-size=1M
+
+                -a, --all             
+                    write counts for all files, not just directories
+
 ____________du_help
 
         :
@@ -577,6 +599,7 @@ _vwg() {
         and open in vim /unless shell redirection detected/.
 
     OPTIONS
+
         -r
             Omit pandoc filtering of wget output.
         -l
@@ -585,7 +608,6 @@ _vwg() {
             Do not use editor to display results.
         -c
             Enclose results in {{{ }}}.
-
         -V
             Terse / quiet. "set -x" not used.
 
@@ -676,7 +698,7 @@ ____eohd
                     fi
 
                     set +e
-                    wget ${OPT_o:+-o $wget_log} --no-check-certificate -O - "$url" > $WGETOUTF 
+                    wget ${OPT_o:+-o $wget_log} --no-check-certificate -O - "$url" > $WGETOUTF
                     retval=$?
                     set -e
 
@@ -689,8 +711,8 @@ ____eohd
                         } >&2
                         continue
                     fi
-                      
-                    [[ -z $OPT_r ]] || { cat $WGETOUTF; continue; }
+
+                    [[ -z $OPT_r ]] || { ( set -x;: OPT_r set, raw non markdown;cat $WGETOUTF ) ; continue; }
 
                     local file_type=$(file - < $WGETOUTF)
                       # eg:
@@ -823,7 +845,10 @@ _html2markdown() {
     <<\____eohd
     SYNOPSIS
 
+        ourname OPTIONS < PATHNAME
+
     OPTIONS
+
         -V
                 Non verbose
 
@@ -831,13 +856,18 @@ _html2markdown() {
                 Use w3m instead of pandoc. Almost never used.
 
         -D
-                Ddebug/do not cleanup tempfile.
+                Debug/do not cleanup tempfile.
+
+        -s      
+                Use simplist switches for pandoc.
+
     DESCRIPTION
 
     ENV
         markdown_colums
             Maximum columns in pandoc markdown output.
 
+        PANDOC_SETTINGS
 ____eohd
 
     local HTML=$(mktemp ~/tmp/$FUNCNAME.HTML.STDIN.XXXXX)
@@ -846,8 +876,8 @@ ____eohd
     OPTIND=1
       # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
 
-    local OPT_V= OPT_w= OPT_D=
-    while getopts VwD opt_char
+    local OPT_V= OPT_w= OPT_D= OPT_s=
+    while getopts VwDs opt_char
     do
        # save info in an "OPT_*" env var.
        [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
@@ -873,18 +903,27 @@ ____eohd
           cat > $HTML
         fi
 
+        markdown_colums_def=1400
+
         # convert to markdown
         # TBD/mystery: In certain situations --columns is ignored and no wrapping takes place - why?
 
+        if [[ -n $OPT_s ]];then
+            pandoc -f html -t markdown --columns=${markdown_colums:-$markdown_colums_def} < $HTML
+
+            [[ -n $OPT_D ]] || rm -f $HTML
+            return
+        fi
+
         # PANDOC_SETTINGS=markdown-raw_html-link_attributes-escaped_line_breaks-grid_tables
-        PANDOC_SETTINGS=markdown-raw_html-link_attributes-escaped_line_breaks
-        markdown_colums_def=1400
+        PANDOC_SETTINGS=${PANDOC_SETTINGS:-markdown-raw_html-link_attributes-escaped_line_breaks}
         if ! pandoc -f html \
                 -t $PANDOC_SETTINGS \
-                --columns=${markdown_colums:-$markdown_colums_def} < $HTML
+                --columns=${markdown_colums:-$markdown_colums_def} < $HTML | _sq
         then
             : WARNING: retrying, by filtering w/_toutf8 before pandoc
-            _toutf8 < $HTML |pandoc -f html \
+            _toutf8 < $HTML |
+            pandoc -f html \
                 -t $PANDOC_SETTINGS \
                 --columns=${markdown_colums:-$markdown_colums_def}
         fi
@@ -901,18 +940,46 @@ ____eohd
 }
 
 _pathnameAsFilename() {
-  _interact_or_script_funct
-  : Returns pathname as a filename with slashes replaced by ",,".
-  : Converts pathname to a basename. :pathname2basename:pathname2filename
+    _interact_or_script_funct
 
-  (( $# > 0 )) || { echo USAGE: $FUNCNAME PATHNAME... >&2; return 1; }
-  local f
-  for f ;do
-    local pn="$(canPath "$f")"
-    pn="${pn//\//,,}"
-    pn="${pn// /_}"
-    echo "$pn"
-  done
+    <<\____eohd
+    SYNOPSIS
+
+        ourname PATHNAME...
+            PATHNAME need not exist.
+
+    DESCRIPTION
+
+        Returns pathname as a **basename** filename with slashes replaced by ",,".
+        Converts pathname to a basename. 
+
+    TAGS
+
+        :pathname2basename:pathname2filename:_pathnameAsFilename():
+
+____eohd
+
+    (( $# > 0 )) || { echo USAGE: $FUNCNAME PATHNAME... >&2; return 1; }
+
+    (
+        set -eu
+        out=$(
+            for f ;do
+                pn="$(canPath "$f")"
+                pn="${pn//\//,,}"
+                pn="${pn// /_}"
+                [[ -z $pn ]] || echo "$pn"
+            done
+        )
+        if [[ -z $out ]];then
+            return 1
+        else
+            echo -n "$out"
+            return
+        fi
+    )
+    return
+    : end: '_pathnameAsFilename()'
 }
 
 _read_raw_disk_all_health_check_wc() {
@@ -1054,7 +1121,7 @@ dirname_of_this_depth1plus_filepathname__exists() {
 }
 
 _is_7bit_ascii() {
-    : personal function, _func_ok2unset_
+    _interact_or_script_funct
 
     <<\____eohd
     Filter. Return 0, unless non 7 bit charcter found.
@@ -1076,7 +1143,8 @@ ____eohd
 
 _man_file_2_man_command_filter() {
 
-    : _func_ok2unset_ personal function
+    _interact_or_script_funct
+
     perl -ne '
         ($c,$a, $b) = $_ =~ m{^\s*(/.*?)/man(\d)/([^/]+)\.\d(?:\.gz)?};
 
@@ -1099,7 +1167,7 @@ _man_file_2_man_command_filter() {
 
 _man_file_dump() {
 
-    : _func_ok2unset_ personal function
+    _interact_or_script_funct
     local f
     for f in "$@";do
         job=$( _man_file_2_man_command_filter <<<$f )
@@ -1224,6 +1292,7 @@ _shof() {
 _pn_alias() {
     _interact_or_script_funct
     : Manage pathname aliases /FILE nicknames.
+    : Similar or related function for files is "_cd".
 
     <<\____eohd
 
@@ -1787,13 +1856,16 @@ _tar_dir_() {
     _interact_or_script_funct
 
     <<\____eohd
+
     SYNOPSIS
+
         tar a directory, echo pathname of resulting archive
 
         ourname [OPTIONS] DIR_TO_BACKUP
             tar a directory, echo pathname of resulting archive
 
     DESCRIPTION
+
         DIR_TO_BACKUP defaults to ".".  By default complete DIR_TO_BACKUP pathname is part of
         tar archive name.
 
@@ -1833,11 +1905,17 @@ _tar_dir_() {
         ~/.ssh $ _tar_dir_ -R 4 -t 60
         /a/jdoe/tmp/epjdn._pn,,a,,jdoe,,.ssh.60-dpt.3.tar.gz
 
-    Suggested aliases:
+        $ _td  -d /tmp /a/rodmant/career-bu
+        /tmp/epjdn._pn,,a,,rodmant,,career-bu.2006080747.tar.gz
+
+    Suggested shortcuts:
+
         " alias _Td=': personal alias, dead simple, short tar archive naming; _tar_dir_ -v -l -Hb'  "
-        " alias _bd=': personal alias, cur date/time in tar archive name;_tar_dir_ -v -l -bD' "
-        " alias _dtar='_tar_dir_' "
-        " alias _td=': personal alias, long tar archive names, w/hostname;_tar_dir_' "
+        " alias _bd=': personal alias, cur date/time in tar archive name;     _tar_dir_ -v -l -bD' "
+        _dtar is aliased to `_tar_dir_'
+
+        _td () { _tar_dir_ -D "$@" } # current date/time in archive pathname
+
 ____eohd
 
     (
@@ -1887,10 +1965,13 @@ ____eohd
         pn="$(_pn "$dir")"
 
         if [[ -n ${OPT_b:-} ]];then
-          _pn="$(basename "$pn")"
+            arc_basename_pn_hint="$(basename "$pn")"
         else
-          _pn="_pn${pn//\//,,}"
-            # swap slashes with ,, to capture dir pathname in tar achive name
+            arc_basename_pn_hint="_pn${pn//\//,,}"
+                : Add prefix. Swap slashes with ,, to capture dir pathname in tar achive name.
+            arc_basename_pn_hint="${arc_basename_pn_hint// /_}"
+                : Swap spaces with _ to capture dir pathname in tar achive name.
+            : mkdir -p "$arc_basename_pn_hint"
         fi
 
         if [[ -n ${OPT_H:-} ]];then
@@ -1920,7 +2001,7 @@ ____eohd
                 # ( Epoch seconds / (sec-per-day * $dayspertick) ) % $OPT_R
         fi
 
-        arch_bn=${OPT_p:+${OPT_p}.}${OPT_H-$(hostnameshort).}"$_pn"${OPT_D:+.$(date '+%y%m%d%H%M')}${OPT_a:+.${OPT_a}}${dpt_suff:+.${dpt_suff}-dpt}${OPT_R:+.$rotation}.tar.gz
+        arch_bn=${OPT_p:+${OPT_p}.}${OPT_H-$(hostnameshort).}"$arc_basename_pn_hint"${OPT_D:+.$(date '+%y%m%d%H%M')}${OPT_a:+.${OPT_a}}${dpt_suff:+.${dpt_suff}-dpt}${OPT_R:+.$rotation}.tar.gz
 
         [[ -d ~/tmp ]] && par_dir_default=~/tmp || par_dir_default=/tmp
 
@@ -1944,7 +2025,8 @@ ____eohd
             ) >&2
         fi
 
-        if tar ${OPT_O:+--one-file-system} -zcf "$archive" -C "$(dirname "$pn")" "$(basename $pn)" ;then
+        : @@ main
+        if tar ${OPT_O:+--one-file-system} -zcf "$archive" -C "$(dirname "$pn")" "$(basename "$pn")" ;then
             retval=0
         else
             retval=$?
@@ -1963,7 +2045,7 @@ ____eohd
 }
 
 _rotationtag() {
-    : personal function, _func_ok2unset_
+    _interact_or_script_funct
 
     <<\____eohd
     SYNOPSIS
@@ -2093,6 +2175,13 @@ _dir_filecounts() {
     [[ -d $f ]] && _dir_filecounts "${f#./}"
   done
 }
+_dfc() {
+    : --------------------------------------------------------------------
+    : Synopsis: [identical to _dir_filecounts]
+    : --------------------------------------------------------------------
+    _interact_or_script_funct isaliasfor_function _dir_filecounts
+    _dir_filecounts "$@"
+}
 
 string2SafeFilename() {
 
@@ -2118,7 +2207,9 @@ ____eohd
         sub stringify {
             # Fix one char at a time.
             my $c = shift @_;
-            my $escaped = sprintf "O%03oO", ord($c);
+            
+            my $escaped = sprintf "=%02x=", ord($c);
+            #my $escaped = sprintf "O%03oO", ord($c);
                 # considered []{}<> instead of 'O' as a delim, but caused problems in
                 # HTML anchors
             #print STDERR "ZZZ \\$c ... $escaped\n";
@@ -2129,30 +2220,42 @@ ____eohd
 
           $tmp =~ s{/}{,,}msg;
 
-        # $tmp =~ s~;~=073=~g;          # ;
-        # $tmp =~ s~:~=072=~g;          # :         ( bad for NTFS )
+          $tmp =~ s~;~\$\$~g;           # ;
+
         # $tmp =~ s~&~=046=~g;          # &
         # $tmp =~ s~\\~=134=~g;         # \
-        # $tmp =~ s{\|}{=174=}g;        # |
         # $tmp =~ s{~}{=176=}g;         # ~
-        # $tmp =~ s~\042~=042=~g;       # "
-        # $tmp =~ s~!~=041=~g;          # !
-        # $tmp =~ s~>~=076=~g;          # >
-        # $tmp =~ s~<~=074=~g;          # <
-        # $tmp =~ s~050~=050=~g;        # (
-        # $tmp =~ s~051~=051=~g;        # )
-        # $tmp =~ s~133~=133=~g;        # [
-        # $tmp =~ s~135~=135=~g;        # ]
-        # $tmp =~ s~077~=077=~g;        # ?
+
+        # scopes:
+          $tmp =~ s~>~##~g;             # >
+          $tmp =~ s~<~##~g;             # <
+          $tmp =~ s~\050~--~g;          # (
+          $tmp =~ s~\051~--~g;          # )
+          $tmp =~ s~\133~==~g;          # [
+          $tmp =~ s~\135~==~g;          # ]
+
         # $tmp =~ s~052~=052=~g;        # *
         # $tmp =~ s~140~=140=~g;        # back-tic
         # $tmp =~ s~041~=041=~g;        # !
         # $tmp =~ s~044~=044=~g;        # $
 
-        $tmp =~ s~\047~{047}~g;         # single-quote
+        # squash or xlate to a single char
+        $tmp =~ s~\015~_~g;             # \r
+        $tmp =~ s~\012~_~g;             # \n
+        $tmp =~ s~\047~.~g;             # single-quote
+        $tmp =~ s~\042~.~g;             # "
+        $tmp =~ s~\077~.~g;             # ?
+        $tmp =~ s~!~.~g;                # !
+        $tmp =~ s~:~-~g;                # :         ( bad for NTFS )
 
-        foreach my $x ( qw{ ; : = + & \ | ~ " ! > < ( ) [ ] ? * ` ! $ } ) {
-          stringify($x)
+        # xlate to a stutter
+        $tmp =~ s{\|}{@@}g;             # |
+
+        # foreach my $x ( qw{ ; : = + & \ | ~ " ! > < ( ) [ ] ? * ` ! $ } ) {           #}#balancefoo
+        foreach my $x ( qw{ 
+            & \ ~ * ` 
+        } ) {
+            stringify($x)
         }
 
         #foreach $x ( qw{ | } ) {
@@ -2175,21 +2278,14 @@ ____eohd
     # end: string2SafeFilename
 }
 
-
-_dfc() {
-    : --------------------------------------------------------------------
-    : Synopsis: [identical to _dir_filecounts]
-    : --------------------------------------------------------------------
-    _interact_or_script_funct
-    _dir_filecounts "$@"
-}
-
 _find_ig() {
 
     _interact_or_script_funct
 
     <<\____eohd
+
     SYNOPSIS
+
         ourname [OPTIONS]
 
     OPTIONS
@@ -2199,12 +2295,15 @@ _find_ig() {
 
         -M FIND_CODE2
             To understand, search this function for FIND_CODE2.
+
         -v
             Invert regex -- "list ignores"; like 'egrep -v'.
+
         -l
             Include sym links. To understand, search this function for FILE_TYPE.
 
     DESIGN
+
         Goal was to identify files for backup or uqjau packaging??
 
         -v
@@ -2227,8 +2326,12 @@ _find_ig() {
             ourname ~/bin ~/_bin -mtime +100 -prune -o
                 # Non "junk" below ~/bin ~/_bin under 100 days old.
         ex
-            _fi ~ -regex '.*/\(Mail\|tmp\|\.git\|\.stack\|\.local\|\.cache\|mailcheck\|ringlead-products\|hbash\|\.gem\)' -prune -o
+            ourname ~ -regex '.*/\(Mail\|tmp\|\.git\|\.stack\|\.local\|\.cache\|mailcheck\|ringlead-products\|hbash\|\.gem\)' -prune -o
                 # Where regex matches a directory.
+    EXAMPLES
+
+        ourname -c "-mtime -4 -size +200M"
+
     FILES
         true; less $(locate localFileNamingConventions.shinc.sed-src\$) ###
 
@@ -2283,10 +2386,11 @@ ____eohd
             [[ -n ${_QUIET:-} ]] || set -x
 
             find "${@:-.}" \
-                -regex ${_ignore_find_regex_array[0]} -prune -o \
-                -regex ${_ignore_find_regex_array[1]} -prune -o \
-                -regex ${_ignore_find_regex_array[2]} -prune -o \
-                -regex ${_ignore_find_regex_array[3]} -prune -o \
+                -regextype posix-extended \
+                -regex "${_ignore_find_regex_array[0]}" -prune -o \
+                -regex "${_ignore_find_regex_array[1]}" -prune -o \
+                -regex "${_ignore_find_regex_array[2]}" -prune -o \
+                -regex "${_ignore_find_regex_array[3]}" -prune -o \
                 $FIND_CODE $FILE_TYPE $FIND_CODE2 -print${printzero:-}
 
         else
@@ -2295,11 +2399,12 @@ ____eohd
             [[ -n ${_QUIET:-} ]] || set -x
 
             find "${@:-.}" \
+                -regextype posix-extended \
                 \( \
-                    -regex ${_ignore_find_regex_array[0]} -o \
-                    -regex ${_ignore_find_regex_array[1]} -o \
-                    -regex ${_ignore_find_regex_array[2]} -o \
-                    -regex ${_ignore_find_regex_array[3]}    \
+                    -regex "${_ignore_find_regex_array[0]}" -o \
+                    -regex "${_ignore_find_regex_array[1]}" -o \
+                    -regex "${_ignore_find_regex_array[2]}" -o \
+                    -regex "${_ignore_find_regex_array[3]}"    \
                 \) \
                 $FIND_CODE $FILE_TYPE  -print${printzero:-}
         fi
@@ -2310,10 +2415,9 @@ ____eohd
 }
 
 _fi() {
-    : --------------------------------------------------------------------
-    : Synopsis: [identical to _find_ig]
-    : --------------------------------------------------------------------
     _interact_or_script_funct
+    : isaliasfor_function _find_ig
+
     _find_ig "$@"
 }
 
@@ -2455,10 +2559,13 @@ _iconv(){
 _paragrep() {
     _interact_or_script_funct
 
-<<\____eohd
+    <<\____eohd
     SYNOPSIS
 
     DESCRIPTION
+
+    OPTIONS
+        -i
 
     USAGE: ourname REGEX PATHNAME..
            ourname REGEX < PATHNAME
@@ -2466,6 +2573,21 @@ _paragrep() {
 ____eohd
 
     (
+        opt_true=1 opt_char= badOpt=
+        OPTIND=1
+        
+        OPT_i=
+        while getopts i opt_char                               
+        do
+            [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+                badOpt=1
+        done
+        shift $(( $OPTIND -1 ))
+        
+        [[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
+        
+        unset opt_true opt_char badOpt
+    
         set -u
         local regex=$1
         shift
@@ -2475,7 +2597,7 @@ ____eohd
             BEGIN{ $/="" }
 
             my $regex = $ENV{regex};
-            print "$_" if (m{$regex});
+            print "$_" if (m{$regex}'"${OPT_i:+i}"');
         ' "$@"
     )
     return
@@ -2483,11 +2605,30 @@ ____eohd
 }
 
 mg () {
-    : --------------------------------------------------------------------
-    : Synopsis: filter to prepend a margin, default is 4 spaces
-    : --------------------------------------------------------------------
     _interact_or_script_funct
     # does not really belong in fileutils-misc.shinc since it is more of a text util, move it a text util library exists
+
+    <<\____eohd
+
+    SYNOPSIS
+
+        ourname [OPTIONS} < PATHNAME
+
+    OPTIONS
+
+        -DIGITSHERE
+
+            Where DIGITSHERE is margin size. Default is 4.
+
+    DESCRIPTION
+
+        Filter to prepend a margin, default is 4 spaces.
+
+    RELATED
+
+        _ltrim() tries to remove margin
+
+____eohd
 
     perl -ne '
         BEGIN {
@@ -2518,10 +2659,7 @@ mg () {
     : end 'mg()'
 }
 _mg() {
-    : --------------------------------------------------------------------
-    : Synopsis: [identical to mg]
-    : --------------------------------------------------------------------
-    _interact_or_script_funct
+    _interact_or_script_funct isaliasfor_function mg
     mg "$@"
 }
 
@@ -2556,37 +2694,54 @@ _is_basename() {
   )
 }
 
-
 pb() {
-    : --------------------------------------------------------------------
-    : Synopsis: paste /append/ to 'pastebin' log file, with dated
-    : header for each append, many additional options
-    : --------------------------------------------------------------------
     _interact_or_script_funct
     (
     <<\____eohd
+
+    DESCRIPTION
+
+        append stdin to 'pastebin' log file, with dated header for each append
+
+    SYNOPSIS
+
+        ourname [OPTION]... [< PATHNAME]
 
     New paste bin file weekly, also sym link: ~/t/pb
 
     As a rule: always append, always prepend a date header for each append.
 
-    $FUNCNAME -c                    cat paste-bin
-    $FUNCNAME -l                    less paste-bin file
-    $FUNCNAME -5                    tail -5 paste-bin
-    $FUNCNAME +5                    head -5 paste-bin
-    seq 1000 \| $FUNCNAME +100      append 1st 100 lines
-    seq 1000 \| $FUNCNAME -100      append last 100 lines
-    $FUNCNAME -gc                   append windows clip board to paste-bin
-    $FUNCNAME -pc                   copy paste-bin to clipboard
-    $FUNCNAME                       cat \>\> paste-bin
-    $FUNCNAME -r                    use readline\; get 1 line, then append to paste-bin
-    $FUNCNAME -e                    edit paste-bin
-    $FUNCNAME -n                    rename current paste-bin, new one started
-    $FUNCNAME pathname              append contents of pathname
-    date\|$FUNCNAME                 append to paste-bin, and write to STDOUT
-    date\|$FUNCNAME -q              append to paste-bin, but w/o tee to STDOUT
-    $FUNCNAME \> foo                write paste-bin to foo
-    $FUNCNAME -w                    ls paste-bin file
+    OPTIONS
+
+        -l                        
+            less
+
+        -e
+            edit
+
+        -q
+            disable 'tee'
+
+        -w 
+            ls paste-bin file
+
+        -r
+            prompt for 1 line of text via readline, then append to log
+
+        -n
+            start fresh/empty log
+
+        -c
+            cat the log
+
+    ourname -5                    tail -5 paste-bin
+    ourname +5                    head -5 paste-bin
+    seq 1000 \| ourname +100      append 1st 100 lines
+    seq 1000 \| ourname -100      append last 100 lines
+    ourname -gc                   append windows clip board to paste-bin
+    ourname -pc                   copy paste-bin to clipboard
+    ourname pathname              append contents of pathname
+
 ____eohd
 
     local pbdir=${pbdir:-~/pb}
@@ -2819,7 +2974,7 @@ _Pr() {
 
     _interact_or_script_funct
 
-    _pr -o "lsskip hostnameskip xtraceskip" "$@"
+    _pr -o "lsskip hostnameskip xtraceskip addidtag" "$@"
 
     : end: '_Pr()'
 }
@@ -2830,11 +2985,13 @@ _pr() {
     <<\____eohd
 
     DESCRIPTION
+
         Assume args are pathnames to text files. For each file, prepend
         hostname & ls, then zcat; enclosing in text content in  block.
 
     SYNOPSIS
-        ourname [-o "<OPTION [OPTION ]...>"] PATHNAME...
+
+        ourname [-o "OPTION..."] PATHNAME...
 
     OPTIONS
 
@@ -2842,6 +2999,7 @@ _pr() {
         hostnameskip
         curlyskip
         xtraceskip
+        addidtag
 
         Above literals may be in a space delimited list as a single argument to
         the -o.
@@ -2849,6 +3007,10 @@ _pr() {
     EXAMPLE
 
         _pr -o "lsskip hostnameskip xtraceskip" $const
+
+    DEPENDS
+
+        _pathname_canonical_filereport
 
 ____eohd
 
@@ -2873,6 +3035,9 @@ ____eohd
                 xtraceskip)
                     xtraceskip=1
                 ;;
+                addidtag)
+                    addidtag=1
+                ;;
                 *)
                     echo "$FUNCNAME:WARNING: Ignoring option [$2]" >&2
                 ;;
@@ -2887,7 +3052,7 @@ ____eohd
 
         if [[ -s $f ]];then
 
-            _pathname_canonical_filereport ${xtraceskip:+-X} ${hostnameskip:+-H} ${lsskip:+-L} ${curlyskip:+-B} "$f"
+            _pathname_canonical_filereport ${xtraceskip:+-X} ${hostnameskip:+-H} ${lsskip:+-L} ${curlyskip:+-B} ${addidtag:+-i} "$f"
         else
             echo "$FUNCNAME:WARNING:skipping [$f] because it is empty or non existent."
         fi
@@ -2904,13 +3069,17 @@ _pathname_canonical_filereport() {
     _interact_or_script_funct
 
     <<\____eohd
+
     SYNOPSIS
+
         ourname [OPTIONS] FILE...
 
     DESCRIPTION
+
         Display FILE's hostname, ls of canonical pathname, and 'zcat' the FILE inside "curly" block.
 
     OPTIONS
+
         -B
             Skip curly bracketing of output.
         -H
@@ -2930,8 +3099,12 @@ _pathname_canonical_filereport() {
         -f FOOTER
 
     USED BY
+
         _show_file_as_text == _shof
-        _pr
+
+        _pr, _Pr
+
+
 ____eohd
 
     # ==================================================
@@ -2941,8 +3114,8 @@ ____eohd
     OPTIND=1
       # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
 
-    local OPT_X= OPT_H= OPT_L= OPT_C= OPT_B= OPT_c= OPT_d= OPT_h= OPT_f= OPT_P=
-    while getopts XHLCBcdh:f:P opt_char                               # no leading : => normal getopts error reporting
+    local OPT_X= OPT_H= OPT_L= OPT_C= OPT_B= OPT_c= OPT_d= OPT_h= OPT_f= OPT_P= OPT_i=
+    while getopts XHLCBcdh:f:Pi opt_char                               # no leading : => normal getopts error reporting
     do
         # save info in an "OPT_*" env var.
         [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
@@ -2953,7 +3126,7 @@ ____eohd
     # If badOpt:  If in function return 1, else exit 1:
     [[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
 
-    local xtraceskip= hostnameskip= lsskip= zcatskip= brackets_skip= use_cat= NOcanonicalPath_=
+    local xtraceskip= hostnameskip= lsskip= zcatskip= brackets_skip= use_cat= NOcanonicalPath_= addidtag=
 
     [[ -n $OPT_c ]] && OPT_C=1 || :
         : OPT_c overides OPT_C.
@@ -2965,6 +3138,7 @@ ____eohd
     [[ -z $OPT_c ]] || use_cat=1
     [[ -z $OPT_B ]] || brackets_skip=1
     [[ -z $OPT_P ]] || NOcanonicalPath_=1
+    [[ -z $OPT_i ]] || addidtag=1
 
     # main
 
@@ -2980,6 +3154,10 @@ ____eohd
         else
             pn_or_bn=$f
         fi
+
+        idtag=
+        [[ -z $addidtag ]] || idtag=$( _mkpw -l 8 -C 2 -s 0 -d 1 )
+
                                                 code='('
 
         [[ -n $xtraceskip ]]                 || code+='set -x;'
@@ -3007,12 +3185,12 @@ ____eohd
         [[ -z $OPT_h ]] || eval echo -ne \""$OPT_h"\"
               : '$OPT_h is Leading Header'
 
-        [[ -n $brackets_skip ]] || echo ": {{{ $pn_or_bn" 2>&1
+        [[ -n $brackets_skip ]] || echo ": {{{ $pn_or_bn${idtag:+    :$idtag:}" 2>&1
 
         ## core piece:
         eval $code
 
-        [[ -n $brackets_skip ]] || echo ": }}}  $pn_or_bn" 2>&1
+        [[ -n $brackets_skip ]] || echo ": }}}  $pn_or_bn${idtag:+    :$idtag:}" 2>&1
 
         [[ -z $OPT_f ]] || eval echo -ne \""$OPT_f"\"
 
@@ -3045,11 +3223,14 @@ hostnameshort() {
     _interact_or_script_funct
 
     <<\____eohd
+
     DESCRIPTION
+
         "to vim" -- pass a pathname to vim for edit /this is default/ or read /pass in a literal r as 1st arg/
         overwrites file: $source_this to be sourced later by vim
 
     SYNOPSIS
+
         ourname
             # Reads lines from STDIN.
         ourname < FILE
@@ -3057,17 +3238,31 @@ hostnameshort() {
         ourname [-i YOUR_DESCRIPTION] FILE_PATHNAME
 
     OPTIONS:
-        -c                    Copy FILE_PATHNAME to temp file preserving entire pathname info in basename.
-        -i COMMENT            COMMENT shows up in tmpfile name passed to vim
-        -r                    Include/import a file via ":r TMPFILE" command instead of ":e  TMPFILE"
-        -w                    List "2v" files.
-        -t                    If reading from STDIN, act like 'cat'; in addition to creating a temp file for vim.
-        -d DIR                Only works with '< FILE'. DIR directory pathname (w/o basename) for new tempfile to edit.
 
-    HARDCODED: File pathname $source_this set in this sub.  You make a vim "leader" to source file: $source_this
-               hint:       :/source_this=
+        -c                    
+            Copy FILE_PATHNAME to temp file preserving entire pathname info in basename.
+
+        -i COMMENT            
+            COMMENT shows up in tmpfile name passed to vim
+
+        -r                    
+            Include/import a file via ":r TMPFILE" command instead of ":e  TMPFILE"
+
+        -w                    
+            List "2v" files.
+        -t                    
+            If reading from STDIN, act like 'cat'; in addition to creating a temp file for vim.
+
+        -d DIR                
+            Only works with '< FILE'. DIR directory pathname (w/o basename) for new tempfile to edit.
+
+    HARDCODED
+
+        File pathname $source_this set in this sub.  You make a vim "leader" to source file: $source_this
+        hint:       :/source_this=
 
     TESTS
+
         true :tst ;(set -eu;cd /usr/local/share/3reu/7Rq/package/cur/file-prod/shar/lib; _mk) && _shaf && 2v '/tmp/foo#bar'
 
         true :t2  ;(set -eu;cd /usr/local/share/3reu/7Rq/package/cur/file-prod/shar/lib; _mk) && _shaf && 2v -i '/tmp/foo#bar' <<< asdf ; set +x
@@ -3076,6 +3271,7 @@ ____eohd
     (
         echo $FUNCNAME got args $* >&2
         set -eu
+        set -o pipefail
         local opt_true=1 opt_char badOpt=
         OPTIND=1
             # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
@@ -3116,16 +3312,17 @@ ____eohd
             : Maintenance: code repeats later.
             local parPath
             parPath=$(_getMyTmpDir)
-            command ls -lrtog $( set -x;find $parPath -maxdepth 1 -name "$FUNCNAME.STDIN*" -mtime -2 )
+            command ls -lrtog $( set -x;: ls -lrtog:; find $parPath -maxdepth 1 -name "$FUNCNAME.STDIN*" -mtime -2 )
             return
         fi
 
         local user=$(_getUserName)
-        local parentdir=${HOME_ALT:-~}/tmp
+        local parentdir=${HOME_ALT:-~}/tmp/_2v
             # to support use 'root''s use of $HOME_ALT
         mkdir -p $parentdir
-        local source_this=$parentdir/${FUNCNAME}_source_this.$user
+        source_this=$parentdir/${FUNCNAME}_source_this.$user
             # Note .$user added to avoid  permission problems.
+        log=$parentdir/log
 
         if   [[ -n $OPT_r ]];then
             vim_cmd=r
@@ -3159,14 +3356,23 @@ ____eohd
                 : STDIN from keyboard. Create a tmp file.
                 file4editor=$(scratchFile_ ${OPT_i:+-i $OPT_i} -nE)
             elif [[ ! -e "$@" ]] ;then
-                (set -x; touch "$@";chmod a+x "$@";)
+                (
+                    set -x +e; 
+                    : why why why \?
+                    touch "$@";     retstg=$?
+                    chmod a+x "$@"; retstg+=$?
+                    [[ $retstg == 00 ]] || { sleep 2; }
+                )
             fi
 
             : Most common case.
 
-            echo $vim_cmd "$(escape_pn_for_vim_cmd "${file4editor}")" |( 
+            # echo "file4editor:[$file4editor]" >&2
+            # echo "fixed as:[$(escape_pn_for_vim_cmd "${file4editor}")]" >&2
+
+            echo $vim_cmd "$(escape_pn_for_vim_cmd "${file4editor}")" |(
                 set -x
-                tee $source_this
+                tee $source_this |tee -a $log
                 wc --lines --words --bytes --max-line-length < "$file4editor" >&2
                 : less_ "$file4editor"
             )
@@ -3196,7 +3402,7 @@ ____eohd
             fi
             (
                 : codebm:1sxg
-                echo $vim_cmd $( escape_pn_for_vim_cmd "$tmpf" ) |tee $source_this
+                echo $vim_cmd $( escape_pn_for_vim_cmd "$tmpf" ) |tee $source_this | tee -a $log
                 set -x
                 wc --lines --words --bytes --max-line-length < "$tmpf" >&2
                 : less_ "$tmpf"
@@ -3678,6 +3884,7 @@ _pdfcat() {
     : _interact_or_script_funct
 
     <<\____eohd
+
     SYNOPSIS
 
         Convenience wrapper function around 'pdftotext', results to STDOUT.
@@ -3696,14 +3903,14 @@ ____eohd
                 )
             else
                 (
+                    set -u
                     if _pdf_has_text "$f" ; then
 
                         ls -log "$f"
 
-                        set -xu
-
-                        echo ":  pdftotext: [$f]"
-                        pdftotext -layout "$f" -
+                        echo ": @@@ pdftotext: [$f]"
+                        echo
+                        ( set -x;pdftotext -layout "$f" - )
                         echo ":  pdftotext: [$f]"
                     else
                         _pdf_image2txt "$f"
@@ -3712,7 +3919,7 @@ ____eohd
             fi
 
             echo
-        done | _utf8 | dos2unix
+        done | _utf8 | dos2unix --force
         return
     )
 
@@ -3740,7 +3947,7 @@ _pdf_has_text() {
 }
 
 _is_file-fltr() {
-    : personal function, _func_ok2unset_
+    _interact_or_script_funct
 
     <<\____eohd
     SYNOPSIS
@@ -3894,6 +4101,13 @@ rsync-tar-collection-by-dirname-rule() {
         found, rsync the dir at depth 1 (non-recursive),
         preserving full pathname below offsite dest dir: USER_AT_RSYNC_HOST:${host_role}/.
 
+    ENV
+        USER_AT_RSYNC_HOST
+        host_role
+
+    FILES
+        /etc/local/host_role.shinc 
+
     RELATED
 
         _tardeepbytagfiles
@@ -3904,7 +4118,8 @@ ____eohd
         set -eu
         DIRNAME_TO_FIND=rsyncremote-bycron
             : locate rsyncremote-bycron
-        USER_AT_RSYNC_HOST=2400@usw-s002.rsync.net
+        USER_AT_RSYNC_HOST=${USER_AT_RSYNC_HOST:-2400@usw-s002.rsync.net}
+            : FIXME: remove hardcoded default.
 
         source /etc/local/host_role.shinc
 
@@ -3931,17 +4146,29 @@ _rsyncbu-taggeddirs() {
     _interact_or_script_funct
 
     <<\____eohd
+
     SYNOPSIS
 
         ourname DIR...
-            Where DIR is recursively searched for DIRNAME_TO_FIND. DIRNAME_TO_FIND is
-            the name given for our special "tar archive collection directories".
 
     DESCRIPTION
 
-        For offsite rsync backup.
+        DIR is recursively searched for tag files with name "._rsyncbu". The
+        directories with these files are rsynced (w/ --delete) to
+        "$USER_AT_RSYNC_HOST:${host_role}/"
 
-    RELATED
+    ENV
+
+        USER_AT_RSYNC_HOST
+        host_role
+
+            Has hardcoded default.      << TODO/FIXME
+
+    FILES
+
+        /etc/local/host_role.shinc
+
+    HISTORY
 
         Started w/code from rsync-tar-collection-by-dirname-rule.
 
@@ -3949,7 +4176,7 @@ ____eohd
 
     (
         set -eu
-        : locate /._rsyncbu
+        true  locate the  dir-tag files: locate /._rsyncbu
 
         [[ $# > 0 ]] || { echo $FUNCNAME:Error: need at least one dir. >&2; return 1; }
 
@@ -3958,6 +4185,7 @@ ____eohd
         source /etc/local/host_role.shinc
 
         for dir2search in "$@";do
+
             [[ -d $dir2search ]] || { echo "$FUNCNAME:ERROR: [$dir2search} is not a directory." >&2; return 1; }
 
             set -o pipefail
@@ -3967,6 +4195,7 @@ ____eohd
                 pathname="$( _realpath "$pathname" )"
                     : pathname should start with /
                 back_thisdir=${pathname%/._rsyncbu}
+                : @main
                 ( set -x;rsync --relative -av --delete "/.$back_thisdir/" "$USER_AT_RSYNC_HOST:${host_role}/" )
                 echo
             done
@@ -3977,7 +4206,7 @@ ____eohd
     : end: '_rsyncbu-taggeddirs()'
 }
 
-_send-wo-chging-file() { : personal function, _func_ok2unset_ :nmh:send ;
+_send-wo-chging-file() { _interact_or_script_funct , _func_ok2unset_ :nmh:send ;
 
     <<\____eohd
     FIXME/RESOLVE: Might not be needed, '_send' is possibly good emough
@@ -4017,6 +4246,22 @@ _rm() {
     _interact_or_script_funct
     : to tar backup, and then delete a file or files
 
+    <<\____eohd
+
+    SYNOPSIS
+
+        ourname [FILEPATHNAME]...
+
+    DESCRIPTION
+        
+
+    SIMILAR
+
+        _rd()   
+            mv dir to tempdir
+
+____eohd
+
     (
         set -eu
         if ! type -t _getMyTmpDir > /dev/null ;then
@@ -4038,22 +4283,46 @@ _rm() {
 
     : end '_rm()'
 }
-_rmfiles_buttmptarbu() {  _rm "$@"; }
+_rmfiles_buttmptarbu() {  
+    _interact_or_script_funct isaliasfor_function _rm
+    _rm "$@"
+}
 
 _rmc() {
-    : personal function, _func_ok2unset_
+    _interact_or_script_funct isaliasfor_function _rmcm
 
-    <<\____eohd
-    SYNOPSIS
-
-    DESCRIPTION
-
-____eohd
 
     _rmcm --leave_whitespace_only_lines "$@"
 
     return
     : end: '_rmc()'
+}
+
+_stattxtfile() {
+    _interact_or_script_funct
+
+    <<\____eohd
+
+    SYNOPSIS
+
+    DESCRIPTION
+
+        Minimal stat for a text file.
+
+____eohd
+
+    (
+        set -eu
+        pn=$1
+        # modt=$( stat --printf=%y "$pn" )
+        modt=$( date '+%H:%M:%S %m%d %Y' --date "$( stat --printf=%y "$pn" )"    )
+        lines=$( echo $( command wc -l < "$pn" ) )
+
+        echo $lines $modt $pn
+    )
+
+    return
+    : end: '_stattxtfile()'
 }
 
 _recutil_rm_empty_fields() {
@@ -4177,7 +4446,8 @@ _find-sha1_rsync.net_filt() {
 
     DESCRIPTION
 
-        A filter. See below for expected STDIN.
+        A filter, which processes 2 line records into a sorted list of 1 line records.
+        See below for expected STDIN.
         STDOUT is a sorted list of 1 line records, for example:
 
             wigp-cts_20180407/Editing/sections-from-live/01 Dave-1.1.webm da62ed4730a24d2f6d48ac8cd3686955e262dd57
@@ -4185,7 +4455,7 @@ _find-sha1_rsync.net_filt() {
 
         Suggested naming, so can find the files weeks later:
 
-            ourname < TXTDATA > foo.pncsums4budiff
+            ourname < TXTDATA > foo.pncsums4budiff  # pncsums as in "path name check sums".
 
     STDIN
 
@@ -4207,6 +4477,7 @@ _find-sha1_rsync.net_filt() {
             SHA1 (Green Party Training_HDMI_001_0.mp4) = 3b3cab990b5610447210946550531eb35fdcc806
 
     RELATED
+
         _findfile_checksum()
 
 ____eohd
@@ -4284,10 +4555,14 @@ _findfile_checksum() {
 
     <<\____eohd
     SYNOPSIS
+
         ourname [DIR]...
 
     DESCRIPTION
+
         Find all files and show their checksums.
+
+        Saves output to a file named after the DIR, unless more than one dir given.
 
     EXAMPLE OUTPUT
 
@@ -4306,18 +4581,32 @@ _findfile_checksum() {
 ____eohd
 
     (
+        _findfile_checksum_save2file () {
+            hostname=$( _hostname_short )
+            outf=~/tmp/${hostname}._pn"$( _pathnameAsFilename "$1" )"
+            cat > $outf
+            ls -log $outf
+        }
+
         set -eu
+
+        if (( $# <= 1 ));then
+            pipeline_or_nada="| _findfile_checksum_save2file ${1:-.}"
+        else
+            pipeline_or_nada=
+        fi
+
         set -o pipefail
         nice -n 19 find "${@:-.}" -type f -printf '%p ' -execdir sha1sum '{}' ';'|
         perl -pe 's{ +\./.*}{};'|
-        LANG=en_US.utf8 LC_COLLATE=C    sort
+        eval LANG=en_US.utf8 LC_COLLATE=C    sort                               $pipeline_or_nada
     )
-
     return
+
     : end: '_findfile_checksum()'
 }
 _filescksum() {
-    _interact_or_script_funct
+    _interact_or_script_funct  isaliasfor_function _findfile_checksum
     _findfile_checksum "$@"
 }
 
@@ -4365,7 +4654,7 @@ ____eohd
 }
 
 _Mt() {
-    : personal function, _func_ok2unset_
+    _interact_or_script_funct
 
     <<\____eohd
     SYNOPSIS
@@ -4381,22 +4670,22 @@ ____eohd
         source $_29lib/bash_common.shinc
           # for summary of what is provided run this:
           #   awk '/Overview-start/,/Overview-end/' $_lib/bash_common.shinc|less
-        
+
         # **************************************************
         # Main procedure.
         # **************************************************
         #main
-        
+
         _email_on_unexpected_exit=${_email_on_unexpected_exit:-yes}
         _email_if_dying_on_trapped_sig=${_email_if_dying_on_trapped_sig:-no}
         # _email_if_errlog_exists=yes # for Example "errlog foo" => e-mail
-        
+
         # =========================================================
         # log creation and purging
         # =========================================================
         log=$(mk_log_expire_named -e 200)
           # logname contains a time to live string; -e 30 => expire after 30 days
-        
+
         # --------------------------------------------------------------------{
         # ( optional block for configuring script w/rcsfile
         #
@@ -4407,13 +4696,13 @@ ____eohd
         #     awk '/## shared script rc files/, /^#-/' $_m/etc/dirdefs
         #
         # --------------------------------------------------------------------
-        
+
         for dir in $_29eloc $_29team
         do
             rcfile=$dir/${ourname}rc
                 # env vars impacted by rcfile:
                 #   _use_ssh (if defined is path to ssh, typically /usr/bin/ssh )
-        
+
             if test -s "$rcfile"
             then
                 source "$rcfile"
@@ -4423,22 +4712,22 @@ ____eohd
         done
         unset rcfile dir
         # }
-        
+
         # **************************************************
         # script start:
         # **************************************************
-        
+
         test -s /etc/local/tape_device && source /etc/local/tape_device
         tape_dev=${TAPE_DEVICE:-/dev/nst0}
         tape_host=${TAPE_HOST:-}
-        
-        
+
+
         source $_29lib/gnutar_ok.shinc
-        
+
         source $_29lib/_grep_integer_field.shinc
-        
+
         source $_29lib/_tape_utils.shinc
-        
+
         _mt_NOSLEEP=: _use_ssh=/usr/bin/ssh     _mt "$@"
         exit $?
     )
@@ -4478,7 +4767,7 @@ _dd-totape() {
         tar zcf - /home |ssh REMHOST '_dd-totape         > /dev/nst0'
 
         true tested; ( seq 100 > /tmp/eggs; mt -f /dev/st0 rewind && tar zcf - /tmp/eggs|_dd-totape of=/dev/st0;date;dd if=/dev/st0 ibs=256k | tar ztvf - ) ###
-        
+
     NOTES
 
         $ dd ibs=256k  if=/dev/zero count=1 |wc -c
@@ -4500,10 +4789,10 @@ ____eohd
         bs=${bs:-256k}; : Default block size.
 
         set -o pipefail
-        ( 
+        (
             set -x
             : Read STDIN via cat.
-            cat - 
+            cat -
             :
 
             : Pad end with 1 block of nulls.
@@ -4587,9 +4876,9 @@ _tapeblk() {
         Related dd help
 
             ‘fullblock'
-        
+
             :   []
-        
+
                 Accumulate full blocks from input. The `read` system call may return
                 early if a full block is not available. When that happens, continue
                 calling `read` to fill the remainder of the block. This flag can be
@@ -4611,9 +4900,9 @@ _tapeblk() {
                 input read operations.
 
             ‘sync'
-    
+
             :   []
-    
+
                 Pad every input block to size of ‘ibs' with trailing zero bytes. When
                 used with ‘block' or ‘unblock', pad with spaces instead of zero bytes.
         }}}
@@ -4681,7 +4970,7 @@ ____eohd
 }
 
 _tapeinv() {
-    : personal function, _func_ok2unset_
+    _interact_or_script_funct
 
     <<\____eohd
     SYNOPSIS
@@ -4693,36 +4982,1073 @@ _tapeinv() {
 ____eohd
     (
         set -eu
-        
+
         tapedev=/dev/nst0
-        
+
         (set -x;mt -f $tapedev rewind)
         echo
-        
+
         mt -f $tapedev stat
         echo
-        
+
         (set -x;dd bs=300k if=$tapedev count=1 >/dev/null)
         echo
-        
+
         while bash -xc "time mt -f $tapedev fsf 1" ;do
-        
+
             mt -f $tapedev stat
             (set -x;dd bs=300k if=$tapedev count=1 >/dev/null)
             echo
-        
+
         done
         echo
-        
+
         mt -f $tapedev stat
         echo
-        
+
         (set -x;mt -f $tapedev rewind)
     )
     return
     : end: '_tapeinv()'
 }
 
+_isnfsmount() {
+    _interact_or_script_funct
+
+    <<\____eohd
+    SYNOPSIS
+        ourname NFSMOUNTPTDIRPATHNAME
+
+    DESCRIPTION
+
+____eohd
+    (
+        set -eu
+        TIMEOUT=25s
+
+        mountpoint=$1
+        ( timeout $TIMEOUT cd $mountpoint ) || return 1
+        mount -t nfs4 |egrep -q " on $mountpoint type nfs4 "
+    )
+    local retval=$?
+    if [[ $retval != 0 ]];then
+        echo $FUNCNAME: failed with retval: $retval >&2
+    fi
+
+    return $retval
+    : end: '_isnfsmount()'
+}
+
+_forwardsnip_old() {
+    _interact_or_script_funct
+
+    <<\____eohd
+    SYNOPSIS
+
+        ourname -t TO_ADDR -f FROM_ADDR [OPTION...]  < NMH_MAILDIR_EMAIL
+
+    OPTIONS
+
+        -y
+            Yes -- send the email.  Otherwise only send to STDOUT.
+
+        -m MAILFILTER_SIMPLEBASHCMD
+        -p FINALFILTER_SIMPLEBASHCMD
+
+        -i INTROTEXT
+        -a ALTROTEXT
+
+    DESCRIPTION
+
+        Expects a nmh maildir email on STDIN, generates another nmh maildir email which is
+        piped to sendmail which sets envelope to and from.
+
+        Mail header built from scratch with To:, From, Subject.
+        Mail Subject is not changed.
+
+        MAILFILTER_SIMPLEBASHCMD defaults to a mhstore filter that extracts 'part 1'.
+        To get say part 2 instead, search code for MAILFILTER_SIMPLEBASHCMD, and use the -m switch.
+
+____eohd
+
+    (
+    : main
+    set -eu
+    SENDMAIL=/usr/sbin/sendmail
+
+    opt_true=1 opt_char= badOpt=
+    OPTIND=1
+
+    OPT_t= OPT_f= OPT_m= OPT_a= OPT_i= OPT_x= OPT_y= OPT_p=
+    while getopts t:f:m:a:i:x:yp: opt_char                      # no leading : => normal getopts error reporting
+    do
+       # save info in an "OPT_*" env var.
+       [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+         badOpt=1
+    done
+    shift $(( $OPTIND -1 ))
+
+    # If badOpt:  If in function return 1, else exit 1:
+    [[ -z $badOpt ]] || { ${FUNCNAME}_help; return 1;  }
+
+    # STDIN (email msg in nmh/maildir format) to $tmpf
+    tmpf=$( mktemp ~/tmp/$FUNCNAME.XXX )
+    cat > $tmpf
+
+    subject=$( formail -cx subject  < $tmpf )
+
+    _header() {
+
+        [[ -z $OPT_x ]] || echo "X-loop: $OPT_x"
+
+        sed 's/^        //' <<________endOfHereDoc
+        To: $OPT_t
+        From: $OPT_f
+        Subject: $subject
+
+________endOfHereDoc
+
+        : end '_header()'
+    }
+
+    _body() {
+        [[ -z $OPT_i ]] || echo "$OPT_i"
+
+        MAILFILTER_SIMPLEBASHCMD=${OPT_m:-mhstore -file - -noverbose -auto -part 1 -outfile -}
+
+            # Default is part 1 of the email body, which was the text part of the the google
+            # calendar email notification email -- forwarding a snip of this email was what
+            # triggered the making of this script.
+            # mhstore reads STDIN, writes to STDOUT
+
+        if [[ -z $OPT_p ]];then
+            $MAILFILTER_SIMPLEBASHCMD < $tmpf
+        else
+            $MAILFILTER_SIMPLEBASHCMD < $tmpf |  ( : set -x;eval "$OPT_p" ) 
+        fi
+
+        [[ -z $OPT_a ]] || echo "$OPT_a"
+
+        : end: '_body()'
+    }
+
+    if [[ -n $OPT_y ]];then
+        POSSIBLEPIPELINECODE='| ( set -x;$SENDMAIL -oi -v -f "$OPT_f"  "$OPT_t" )'
+    else
+        POSSIBLEPIPELINECODE=
+    fi
+
+    eval "(_header;set -x;_body) $POSSIBLEPIPELINECODE"
+
+    rm -f $tmpf
+        : end: main
+    )
+    return
+
+    <<\____eohd
+
+    Test email here:
+
+       true ;y ~/Mail/cal/bin/gmgp-disc-notify
+
+    # test post to 18854lgl@googlegroups.com
+        true;c fu && _mk && _shaf && formail -f -i "Subject: Notification: GMGP Monthly | random $RANDOM | $(date '+%H%M')" < ~/Mail/cal/test/gmgp-monthly00 |_forwardsnip -y -x gmgp-monthly-mtg -f una@zq3q.org -t 18854lgl@googlegroups.com -i "CAREFUL, this is a **forwarded** email-snip; original To: the calendar owner.$EOL" -p "sed  '/^Invitation from Google Calendar/,\$d'" ; : :fox
+
+____eohd
+
+    : end:_forwardsnip
+}
+
+_forwardsnip() {
+    _interact_or_script_funct
+
+    <<\____eohd
+    SYNOPSIS
+
+        ourname -t TO_ADDR -f FROM_ADDR [OPTION...]  < NMH_MAILDIR_EMAIL
+
+    OPTIONS
+        -b  
+            Generate a script that includes data in STDIN, so
+            that this script may be run later.
+
+        -y
+            Yes -- send the email.  Otherwise only send to STDOUT.
+
+        -m MAILFILTER_SIMPLEBASHCMD
+
+        -p FINALFILTER_COMPLEXBASHCMD
+            This filter is takes the output of the first MAILFILTER_SIMPLEBASHCMD.
+            It is eval'd, so it can itself be a complex cmd, including a pipeline.
+
+        -i INTROTEXT
+        -a ALTROTEXT
+
+        -u
+            Internal housekeeping to unset OPT_b. 
+
+    DESCRIPTION
+
+        Expects a nmh maildir email on STDIN, generates another nmh maildir email which is
+        piped to sendmail which sets envelope to and from.
+
+        Mail header built from scratch with To:, From, Subject.
+        Mail Subject is not changed.
+
+        MAILFILTER_SIMPLEBASHCMD defaults to a mhstore filter that extracts 'part 1'.
+        To get say part 2 instead, search code for MAILFILTER_SIMPLEBASHCMD, and use the -m switch.
+
+____eohd
+
+    (
+    : main
+    set -eu
+    set -o pipefail
+    SENDMAIL=/usr/sbin/sendmail
+    args=("$@")
+
+    opt_true=1 opt_char= badOpt=
+    OPTIND=1
+
+    OPT_t= OPT_f= OPT_m= OPT_a= OPT_i= OPT_x= OPT_y= OPT_p= OPT_b= OPT_u=
+    while getopts t:f:m:a:i:x:yp:bu opt_char                      # no leading : => normal getopts error reporting
+    do
+       # save info in an "OPT_*" env var.
+       [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+         badOpt=1
+    done
+    shift $(( $OPTIND -1 ))
+
+    # If badOpt:  If in function return 1, else exit 1:
+    [[ -z $badOpt ]] || { ${FUNCNAME}_help; return 1;  }
+    # ---
+
+    if [[ -n $OPT_b && -n $OPT_u ]];then
+        :  To stop further self calls. 
+        OPT_b=
+    fi
+
+    if [[ -n $OPT_b ]];then
+        :  Generate script on STDOUT with all data in it, so it can be run later. 
+
+        emailfile=$( mktemp ~/tmp/$FUNCNAME.emailfile.XXX )
+        cat - > $emailfile
+
+        : To STDOUT
+        sed 's/^        //' <<________eohd
+        #!/bin/bash
+        $FUNCNAME $( _argssnap "${args[@]}" ) -u <<endOfHere_doc
+________eohd
+        cat $emailfile
+        echo endOfHere_doc
+
+        rm -f "$emailfile"
+        return
+    fi
+
+    # STDIN (email msg in nmh/maildir format) to $tmpf
+    tmpf=$( mktemp ~/tmp/$FUNCNAME.XXX )
+    cat > $tmpf
+
+    subject=$( formail -cx subject  < $tmpf )
+
+    _header() {
+
+        [[ -z $OPT_x ]] || echo "X-loop: $OPT_x"
+
+        sed 's/^        //' <<________endOfHereDoc
+        To: $OPT_t
+        From: $OPT_f
+        Subject: $subject
+
+________endOfHereDoc
+
+        : end '_header()'
+    }
+
+    _body() {
+        [[ -z $OPT_i ]] || echo "$OPT_i"
+
+        MAILFILTER_SIMPLEBASHCMD=${OPT_m:-mhstore -file - -noverbose -auto -part 1 -outfile -}
+
+            # Default is part 1 of the email body, which was the text part of the the google
+            # calendar email notification email -- forwarding a snip of this email was what
+            # triggered the making of this script.
+            # mhstore reads STDIN, writes to STDOUT
+
+        if [[ -z $OPT_p ]];then
+            $MAILFILTER_SIMPLEBASHCMD < $tmpf
+        else
+            $MAILFILTER_SIMPLEBASHCMD < $tmpf |  ( : set -x;eval "$OPT_p" ) 
+        fi
+
+        : possible ALTROTEXT:
+        [[ -z $OPT_a ]] || echo "$OPT_a"
+
+        return
+        : end: '_body()'
+    }
+
+    if [[ -n $OPT_y ]];then
+        POSSIBLEPIPELINECODE='| ( set -x;$SENDMAIL -oi -v -f "$OPT_f"  "$OPT_t" )'
+    else
+        POSSIBLEPIPELINECODE=
+    fi
+
+    : @@ main
+    eval "(_header;set -x;_body) $POSSIBLEPIPELINECODE"
+
+    rm -f $tmpf
+        : end: main
+    )
+    return
+
+    <<\____eohd
+
+    Test email here:
+
+       true ;y ~/Mail/cal/bin/gmgp-disc-notify
+
+    # test post to 18854lgl@googlegroups.com
+        true;c fu && _mk && _shaf && formail -f -i "Subject: Notification: GMGP Monthly | random $RANDOM | $(date '+%H%M')" < ~/Mail/cal/test/gmgp-monthly00 |_forwardsnip -y -x gmgp-monthly-mtg -f una@zq3q.org -t 18854lgl@googlegroups.com -i "CAREFUL, this is a **forwarded** email-snip; original To: the calendar owner.$EOL" -p "sed  '/^Invitation from Google Calendar/,\$d'" ; : :fox
+
+____eohd
+
+    : end:_forwardsnip
+}
+
+_lessifterm() {
+    _interact_or_script_funct
+
+    <<\____eohd
+
+    SYNOPSIS
+
+        ourname [OPTIONS] STDOUT_GENERATING_SIMPLE_CMD [STDOUT_GENERATING_SIMPLE_CMD_ARG]...
+
+    DESCRIPTION
+
+    OPTIONS
+
+        -f
+            Use _less_sees_stdin_as_file.
+
+    THINK
+
+        nada_or_pipe='|od'; eval echo hi "$nada_or_pipe"
+
+    USEDBY
+
+        _rmm
+
+    EXAMPLES
+
+        $ _lessifterm seq 100 
+
+        $ (set -x;_lessifterm seq 100 ) >/dev/null
+
+____eohd
+
+    (
+        OPT_f=
+        if [[ $1 == -f ]];then
+            shift
+            OPT_f=1
+        fi
+
+        if [[ -t 1 ]]; then
+            "$@" 2>&1 | ( if [[ -n $OPT_f ]];then _less_sees_stdin_as_file; else less_;fi )
+        else
+            : $FUNCNAME: not using less >&2
+            "$@"
+        fi
+    )
+    return
+    : end: '_lessifterm()'
+}
+
+_2tmpf_old() {
+    _interact_or_script_funct
+
+    <<\____eohd
+    SYNOPSIS
+
+        ourname < PATHNAME > MKTEMP_TEMPLATE
+
+    DESCRIPTION
+
+        STDIN saved to temp file specified by MKTEMP_TEMPLATE
+
+____eohd
+
+    if [[ $1 == -r  && $# == 3 ]];then
+
+        local userathost=$2
+        shift 2
+
+        local pathtemplate=$1
+
+        ssh "$userathost" \
+            'export PATH=$( source ~/._login_PATH_getrc ); hostname >&2;set -x;'$FUNCNAME' "'"$pathtemplate"'"'
+        return
+
+    elif [[ ! $# == 1 ]];then
+
+        echo $FUNCNAME: OOPS: expecting exactly one argument -- the MKTEMP_TEMPLATE.  >&2
+        return
+    fi
+
+    (
+        set -eu
+        pathtemplate=$1
+        dest=$( mktemp $1 )
+
+        cat - > $dest
+        chmod a+r $dest
+        ls -logh $dest >&2
+    )
+
+    return
+    : end: '_2tmpf()'
+}
+
+_2tmpf() {
+    _interact_or_script_funct
+
+    <<\____eohd
+    SYNOPSIS
+
+        ourname [OPTIONS] < PATHNAME [MKTEMP_TEMPLATE]
+
+    DESCRIPTION
+
+        STDIN saved to temp file specified by MKTEMP_TEMPLATE
+
+    OPTIONS
+
+        -r USER_AT_REMHOST
+        -x 
+            chmod +x
+
+    SIMILAR
+
+        _2wt()          # STDIN to $zq web temp
+        _stmpf()
+        _cp2t()
+        
+____eohd
+
+    (
+        opt_true=1 opt_char= badOpt=
+        OPTIND=1
+
+        local OPT_r= OPT_x=
+        while getopts r:x opt_char                      # no leading : => normal getopts error reporting
+        do
+           # save info in an "OPT_*" env var.
+           [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+             badOpt=1
+        done
+        shift $(( $OPTIND -1 ))
+
+        # If badOpt:  If in function return 1, else exit 1:
+        [[ -z $badOpt ]] || { ${FUNCNAME}_help; return 1;  }
+        # ---
+
+        set -eu
+
+        # self call for remote case
+
+        if [[ -n $OPT_r ]];then
+
+            userathost=$OPT_r
+            pathtemplate=${1:-~/tmp/$FUNCNAME/.XXXX}
+
+            ssh $userathost '
+                export PATH=$( source ~/._login_PATH_getrc )
+                hostname >&2
+                set -x
+                '"$FUNCNAME    ${OPT_x:+-x}    \"$pathtemplate\""
+
+            return
+        fi
+
+        # main
+        pathtemplate=${1:-~/tmp/$FUNCNAME.XXXX}
+
+        if [[ $pathtemplate =~ \.XX ]];then
+            : looks like a mktemp template
+            dest=$( mktemp "$pathtemplate" )
+        else
+            dest=$pathtemplate
+        fi
+
+        cat - > "$dest"
+
+        if [[ ! -s $dest ]];then
+            echo "$FUNCNAME:ERROR: Nothing in STDIN. No temp file will be made." >&2
+            return 1
+        fi
+
+        nada_or_x=${OPT_x:+x}
+        chmod a+r${nada_or_x}    "$dest"
+        ls -logh "$dest" >&2
+    )
+
+    return
+    : end: '_2tmpf()'
+}
+
+_log_autonamed() {
+    _interact_or_script_funct
+
+    <<\____eohd
+
+    SYNOPSIS
+
+        ourname [OPTIONS] [ARGS_USED_FOR_FILENAME]
+
+    OPTIONS
+
+        -D
+            Dry run, just echo pathname, no file made.
+
+        -d  PARENTDIR
+
+        -s
+            Create a static filename, ie do *not* use mktemp.
+
+        -V
+            Echo pathname of new file w/o doing 'ls -l' on it.
+
+        -t
+            Use time/date for filename.
+
+        -l  LENGTH_IN_CHARS
+
+    DESCRIPTION
+
+        Log either ARGS_USED_FOR_FILENAME given or STDIN to an autonamed file.
+
+    TODO: replace/consolidate this and _alert2wallspooldir
+____eohd
+
+    (
+        set -eu;
+        local dir
+
+        local opt_true=1 opt_char= badOpt=
+        OPTIND=1
+          # OPTIND=1 for 2nd and subsequent getopt invocations; 1 at shell start
+
+        local OPT_d= OPT_s= OPT_V= OPT_t= OPT_D= OPT_l=
+        while getopts d:sVtDl: opt_char                               # no leading : => normal getopts error reporting
+        do
+            # save info in an "OPT_*" env var.
+            [[ $opt_char != \? ]] && eval OPT_${opt_char}="\"\${OPTARG:-$opt_true}\"" ||
+                badOpt=1
+        done
+        shift $(( $OPTIND -1 ))
+
+        # If badOpt:  If in function return 1, else exit 1:
+        [[ -z $badOpt ]] || { : help; return 1 &>/dev/null || exit 1; }
+
+        unset opt_true opt_char badOpt
+        : end of parsing options
+
+        staticname=$OPT_s
+
+        if [[ -n $OPT_d ]];then
+            dir=$OPT_d
+            mkdir -p $dir
+        else
+            dir=.
+        fi
+
+        if [[ -t 0 ]] && (( $# > 0 ));then
+            : STDIN is not pipe.
+            msg="$*"
+            [[ -n $msg ]] || { echo $FUNCNAME: No message given.; return 1; }
+        else
+            msg=$( cat - )
+        fi
+
+        msg=$( echo "$msg"|perl -pe 's{[\t\040]+$}{};'
+                              # Trim trailing whitespace
+        )
+
+        name_from_args=
+        if (( $# > 0 ));then
+            name_from_args=$( head --bytes=25 <<< "$@" |_toascii |string2SafeFilename )
+        fi
+
+        if [[ -z $OPT_t ]];then
+            : Name the file based on contents at top of file.
+            filebasename_prefix=$(_lrwhitespacetrim <<< "$msg"|head --bytes=${OPT_L:-88} |_toascii |string2SafeFilename)
+        else
+            : Name the file based on contents at top of file.
+            filebasename_prefix=$(date '+%Y.%m.%d.%H%M%S')
+        fi
+        filebasename_prefix=${name_from_args:+$name_from_args.}$filebasename_prefix
+
+        msgfile=$dir/$filebasename_prefix
+
+        if [[ -n $OPT_D ]];then
+            echo "$msgfile"
+            return
+        fi
+
+        if [[ -z $staticname && -e $msgfile ]]; then
+            msgfile=$(mktemp $dir/$filebasename_prefix.XXXXX);
+        fi
+
+        echo "$msg" > $msgfile;
+
+        if [[ -z $OPT_V ]];then
+            ls -log $msgfile 1>&2
+        else
+            echo "$msgfile"
+        fi
+    )
+    return
+
+    : end: '_log_autonamed()'
+}
+
+_alert() {
+    _interact_or_script_funct
+    :   isaliasfor_function _log_autonamed
+
+    <<\____eohd
+
+    SYNOPSIS
+
+        ourname < msg
+        ourname msgword...
+
+    DESCRIPTION
+
+        true;u _alerth
+
+    FILES
+
+        Creates text file in ~/tmp/alerts2wall.
+        Related cron polling job: _alerts2wallrecent ...
+
+    SIMILAR
+
+        _fixme()
+
+____eohd
+
+    _log_autonamed -d ~/tmp/alerts2wall "$@"
+
+    return
+    : end: '_alert()'
+}
+
+_phonenumfix() {
+    _interact_or_script_funct
+
+    <<\____eohd
+
+    SYNOPSIS
+
+    DESCRIPTION
+
+____eohd
+
+    perl -lne '
+        sub phonefixus {
+            my $phone = shift;
+            my $phone_orig = $phone;
+            $phone =~ tr /[0-9]//cd;
+
+            $len = length($phone);
+            if ( $len == 11 and $phone =~ /^1/ ) {
+                $phone =~ s/^1//;
+                $len--;
+            }
+
+            if ($len == 10 ) {
+                printf  "%s-%s-%s\n",
+                    substr($phone,-10,3),
+                    substr($phone,-7,3),
+                    substr($phone,-4,4), ;
+            }
+            else {
+                # pass unchanged
+                printf "$phone_orig\n", $_;
+            }
+        }
+
+        phonefixus($_);
+    '
+    return
+
+    <<\____eohd
+    # test ideas
+    414-454-1237
+    1-414-454-1238
+    1 (414)-454-1238
+    true c fu && _mk && _shaf && _fonfix <<< '1(414) 214-0081' ### 
+____eohd
+
+    : end: '_phonenumfix()'
+}
+
+_fonfix() { _interact_or_script_funct, _func_ok2unset_ isaliasfor_function _phonenumfix; _phonenumfix "$@"; }
+_fonf()   { _interact_or_script_funct, _func_ok2unset_ isaliasfor_function _phonenumfix; _phonenumfix "$@"; }
+
+_tee_stderr() {
+    _interact_or_script_funct
+
+    <<\____eohd
+    SYNOPSIS
+
+        ourname
+
+    DESCRIPTION
+
+        Use in a pipe. Leaks STDIN to STDERR. Passes STDIN to STDOUT unchanged.
+
+    EXAMPLE
+
+        $ seq 5 |_tee_stderr |tail -2 > /tmp/bar ; echo;cat  /tmp/bar
+        1
+        2
+        3
+        4
+        5
+
+        4
+        5
+
+____eohd
+
+    tee >(cat >&2)
+
+    return
+    : end: '_tee_stderr()'
+}
+
+_less_sees_stdin_as_file() {
+    _interact_or_script_funct
+
+    <<\____eohd
+    SYNOPSIS
+
+        ourname  [LESSOPTION]... < PATHNAME
+
+    DESCRIPTION
+
+        A filter.
+
+        Write STDIN to tempfile $TMPF and run 'less $TMPF', so
+        one can invoke $EDITOR inside less.
+
+____eohd
+
+    if [[ -t 0 ]];then
+        echo $FUNCNAME: expecting redirect STDIN >&2
+        return 1
+    fi
+
+    local TMPF=$(mktemp ~/tmp/$ourname.XXXX)
+
+    cat - > "$TMPF"
+    less_ "$@" "$TMPF"
+    rm -f "$TMPF"
+
+    return
+    : end: '_less_sees_stdin_as_file()'
+}
+
+_m2h() {
+    _interact_or_script_funct
+
+    <<\____eohd
+
+    SYNOPSIS
+
+        ourname [PANDOC_OPTION_AND_ARG]...
+
+    DESCRIPTION
+
+        Should be fast.
+
+        Add --standalone to get utf8 and full html header.
+
+        Should work in vim.
+
+    SYNTACTIC SUGAR
+
+        _POSTPANDOC_nl is a macro to force a newline in final output.
+
+    ENV
+
+        SKIP_rmcb
+
+    DEPENDS
+
+        Used if it exists: ~/doc/career/tex/misc_dph_macros._m4inc
+
+    AUDIENCE
+
+        Personal.
+
+____eohd
+    (
+        set -o pipefail
+
+        macros=~/doc/career/tex/misc_dph_macros._m4inc
+        if [[ -s $macros ]];then
+            addmacros_or_not="-b $HOME/doc/career/tex/misc_dph_macros._m4inc"
+        else
+            ( set -x; : misc_dph_macros._m4inc not available, continuing anyway. )
+            addmacros_or_not=
+        fi
+
+        echo $FUNCNAME: addmacros_or_not: $addmacros_or_not >&2
+
+        TMPF4rmcb=$( mktemp ~/tmp/$FUNCNAME._rmcb.XXX )
+        echo $FUNCNAME: \[_m42 $addmacros_or_not \< STDIN  \> $TMPF4rmcb] prior to _rmcb >&2
+        _m42 $addmacros_or_not > $TMPF4rmcb
+        echo _m42 $addmacros_or_not DONE >&2
+
+        : IMPORTANT/FIXME: appears _rmcb wants to be at start of pipeline, else get long delays.
+        (   
+            set -x
+            : $FUNCNAME: process $TMPF4rmcb
+            if [[ -z ${SKIP_rmcb:-} ]];then
+                _rmcb < $TMPF4rmcb 
+            else
+                cat $TMPF4rmcb
+            fi
+        ) |
+        (   
+            set -x
+            : $FUNCNAME:  "possible priors in pipeline - _m42, _rmcb" 
+
+            command pandoc -f markdown -t html "$@" |
+            perl -pe 's,_POSTPANDOC_nl,\n,g;'
+            # Above perl is for cosmetic/readability changes to final html.
+        )
+        rm -f $TMPF4rmcb
+    )
+    return
+
+    : 'end: _m2h()'
+}
+
+_redirin() {
+    _interact_or_script_funct
+
+    <<\____eohd
+
+    SYNOPSIS
+
+        ourname STDIN_PATHNAME FILTERCMD FILTERCMD_ARG...
+
+    DESCRIPTION
+
+        Run FILTERCMD with STDIN redirected from STDIN_PATHNAME **and** echo STDIN_PATHNAME.
+
+    EXAMPLE
+
+        ourname /etc/passwd tail -10
+
+____eohd
+
+    (
+
+        set -eu
+        STDIN=$1
+        shift
+        echo "$FUNCNAME: Run ["$@" < \"$STDIN\"]." >&2
+        "$@" < "$STDIN"
+
+    )
+
+    return
+    : end: '_redirin()'
+}
+
+_vim_abbrjoin() {
+    _interact_or_script_funct
+
+    <<\____eohd
+
+    SYNOPSIS
+
+        $FUNCNAME < PATHNAME
+
+    DESCRIPTION
+
+        Use case -- see Yaud abbreviation in ~/iBASHrc/.vim/src/html-guckes.vim
+        true ':g;Yaud;#';2v -c ~/iBASHrc/.vim/src/html-guckes.vim
+
+    SCOPE
+
+        For vim rc files. Narrow, personal.
+
+____eohd
+    (
+        perl -pe '
+        
+            s/^\s*"( |$)//;
+                # Uncomment and possibly outdent.
+
+            s/\n$/<CR>/s;
+    
+            END { print "\n"; }
+        '
+    )
+
+    return
+    : end: '_vim_abbrjoin()'
+}
+
+_nmh_getmsg_pathname() {
+    _interact_or_script_funct
+
+    <<\____eohd
+
+    SYNOPSIS
+
+        ourname [msg-num|first|last|l|a single file pathname containing a slash]
+
+    DESCRIPTION
+
+        Echos file nmh message  pathname.
+
+    DEPENDS
+
+        _modlastarg
+
+____eohd
+
+    (
+        if [[ $# == 1 && $1 =~ / && -s $1 ]];then
+            : A non empty file pathname containing a slash.
+            echo "$1"
+            return
+        fi
+
+        eval set -- $( _modlastarg -f l -t last "$@" )
+            : If last arg == "l" then chg it to "last".
+
+        case "$#" in
+            0) FILE=`mhpath cur` || exit 1 ;;
+            *) FILE=`mhpath $*` || exit 1 ;;
+        esac
+        echo "$FILE"
+    )
+    return
+    : end: '_nmh_getmsg_pathname()'
+}
+
+_namefixfile() {
+    _interact_or_script_funct
+    :  :safe name:name safe:name fix:spaces:name repair:repair name:_sn
+
+    <<\____eohd
+
+    SYNOPSIS
+
+        ourname FILE...
+
+    DESCRIPTION
+
+        mv FILE to new 'safe' name without troublesome chars (spaces for ex).
+
+____eohd
+
+    (
+        set -eu
+        if (( $# == 0 ));then
+            read -p 'file? > ' fn
+            [[ -z $fn ]] || $FUNCNAME "$fn"
+            return
+        fi
+
+        local f
+        for f ;do
+            bn=$(basename "$f")
+            fixed_name=$(string2SafeFilename <<<"$bn")
+
+            if [[ $bn != $fixed_name ]];then
+                (
+                    cd "$(dirname "$f")"
+                    (
+                        set -x
+                        : PWD: "[$PWD]"
+                        touch "$fixed_name"
+                        command mv -f "$bn"   "$fixed_name"
+                    )
+
+                    echo @@@ >&2
+                    echo "$(_realpath "$fixed_name")"
+                    echo >&2
+                )
+            else
+                # echo "$FUNCNAME: skipping [$f]" >&2
+                echo "$FUNCNAME: nothing to do, skipping [$f] | bn: [$bn] fixed_name: [$fixed_name]" >&2
+                echo $(_realpath "$f")
+            fi
+        done
+    )
+    return
+    : :end '_namefixfile()'
+}
+
+_emailquotefix() {
+    : personal function, _func_ok2unset_
+
+    <<\____eohd
+
+    SYNOPSIS
+
+    DESCRIPTION
+
+    TEST
+
+        true :fu; ( c fu && _mk );_shaf && (echo -e '>  >>   >> > > >hi ho\n>\nbye\nbye\n';seq 4)  |_qf
+
+____eohd
+    (
+        perl -ne '
+            if (
+                m{
+                    (
+                        ^(>\ *)+                # quote prefix
+                    )
+
+                    (
+                        ([^\ \n].*)             # content exists
+                            |
+                        $                       # EOL/no content
+                    )              
+                    
+                }x
+            ) { 
+                $content=$4;
+                ($quoteprefix= $1) =~ s/ //g;
+
+                if ( $content ) {
+                    print "${quoteprefix} ${content}\n"; 
+                }
+                else {
+                    print "${quoteprefix}\n"; 
+                }
+            } 
+            else {print;};
+        '
+    )
+
+    return
+    : end: '_emailquotefix()'
+}
 
 ## entry point
 
@@ -4819,7 +6145,25 @@ if [[                                                       \
       || $ourname == _dd-totape                             \
       || $ourname == _tapeblk                               \
       || $ourname == _tapeinv                               \
+      || $ourname == _isnfsmount                            \
       || $ourname == _rmc                                   \
+      || $ourname == _forwardsnip                           \
+      || $ourname == _lessifterm                            \
+      || $ourname == _2tmpf                                 \
+      || $ourname == _log_autonamed                         \
+      || $ourname == _alert                                 \
+      || $ourname == _fonf                                  \
+      || $ourname == _fonfix                                \
+      || $ourname == _phonenumfix                           \
+      || $ourname == _tee_stderr                            \
+      || $ourname == _less_sees_stdin_as_file               \
+      || $ourname == _m2h                                   \
+      || $ourname == _redirin                               \
+      || $ourname == _vim_abbrjoin                          \
+      || $ourname == _nmh_getmsg_pathname                   \
+      || $ourname == _namefixfile                           \
+      || $ourname == _emailquotefix                         \
+      || $ourname == _stattxtfile                           \
                                                             \
     ]] ;then
 
@@ -4827,6 +6171,6 @@ if [[                                                       \
     $ourname "$@"
 
 else
-    echo ERROR: not supported: [$ourname "$@"] >&2
+    echo ERROR: This bash script lib does not support: [$ourname "$@"] >&2
     exit 1
 fi

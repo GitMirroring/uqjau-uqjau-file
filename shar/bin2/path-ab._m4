@@ -101,12 +101,12 @@ do
   elif [[ -f "$f" ]]; then
     ## NOT a directory:
     ## a file
-    basename=$(_basename "$f")
-    dirname=$(_dirname "$f")
+    basename="$(_basename "$f")"
+    dirname="$(_dirname "$f")"
 
     (
-    cd "$dirname"
-    echo ${hostnameprefix:+${hostnameprefix}:}$PWD/$basename
+      cd "$dirname"
+      echo "${hostnameprefix:+${hostnameprefix}:}$PWD/$basename"
     )
 
   else
